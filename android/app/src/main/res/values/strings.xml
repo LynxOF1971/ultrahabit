@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">UltraHabit</string>
+    <string name="title_activity_main">UltraHabit</string>
+    <string name="package_name">app.dayline.tasks</string>
+    <string name="custom_url_scheme">app.dayline.tasks</string>
+    <string name="widget_description">Today\'s tasks, points and streak</string>
+    <string name="widget_progress_desc">Today\'s progress ring, points and streak</string>
+    <string name="widget_habits_desc">Your habits and today\'s count</string>
+    <string name="widget_upcoming_desc">Your next planned tasks</string>
+    <string name="widget_rank_desc">Your place on the weekly rank</string>
+    <string name="widget_quote_desc">A random quote. Tap for another</string>
+    <string name="widget_consistency_desc">Your points per day vs the top member</string>
+</resources>

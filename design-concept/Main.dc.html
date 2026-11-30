@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#050807;color:#ECF3EE;color-scheme:dark}
+a{color:#4ADE80}a:hover{color:#86EFAC}
+input::placeholder{color:#7F948A}
+input[type=checkbox]{width:22px;height:22px;accent-color:#22C55E;margin:0;flex:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: radial-gradient(420px circle at 0% 0%, rgba(34,197,94,0.30), transparent 70%), radial-gradient(380px circle at 100% 75%, rgba(16,185,129,0.20), transparent 70%), #050807; color: #ECF3EE; display: flex; flex-direction: column; padding-top: 44px">
+<header style="padding: 8px 20px 16px; display: flex; justify-content: space-between; align-items: flex-start">
+<div>
+<p style="margin: 0; font-size: 13px; color: #9FB3A8; font-weight: 500">Saturday</p>
+<h1 style="margin: 2px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 600; letter-spacing: -0.01em">28 November</h1>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; color: #F5B97A">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-2 0-4-2-6-1 4-4 6-4 11 0 4 3 8 7 8z"/></svg>
+12-day streak
+</div>
+</header>
+
+<nav aria-label="Sections" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 4px; margin: 0 20px">
+<a href="Past.dc.html" style="display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 40px; border-radius: 10px; text-decoration: none; color: #9FB3A8; font-weight: 500; font-size: 14px">Past <span style="font-size: 12px; font-weight: 600; background: rgba(245,185,122,0.16); color: #F5B97A; border-radius: 999px; padding: 1px 7px">3</span></a>
+<a href="Main.dc.html" aria-current="page" style="display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 40px; border-radius: 10px; text-decoration: none; background: rgba(74,222,128,0.16); box-shadow: inset 0 0 0 1px rgba(74,222,128,0.35); color: #ECF3EE; font-weight: 600; font-size: 14px">Today <span style="font-size: 12px; font-weight: 600; background: rgba(74,222,128,0.20); color: #86EFAC; border-radius: 999px; padding: 1px 7px">5</span></a>
+<a href="Future.dc.html" style="display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 40px; border-radius: 10px; text-decoration: none; color: #9FB3A8; font-weight: 500; font-size: 14px">Future <span style="font-size: 12px; font-weight: 600; background: rgba(94,234,212,0.14); color: #5EEAD4; border-radius: 999px; padding: 1px 7px">4</span></a>
+</nav>
+
+<div style="margin: 20px 20px 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; font-size: 13px">
+<span style="font-weight: 600">2 of 5 done</span>
+<span style="color: #4ADE80; font-weight: 600">+20 pts today</span>
+</div>
+<div style="height: 8px; border-radius: 999px; background: rgba(255,255,255,0.10); overflow: hidden"><div style="width: 40%; height: 100%; background: #4ADE80; border-radius: 999px; box-shadow: 0 0 12px rgba(74,222,128,0.7)"></div></div>
+</div>
+
+<form style="display: flex; gap: 8px; margin: 16px 20px 0">
+<label for="newtask" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">New task for today</label>
+<input id="newtask" type="text" placeholder="Add a task for today" style="flex: 1; min-width: 0; height: 48px; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.14); border-radius: 14px; padding: 0 14px; font: inherit; font-size: 15px; background: rgba(255,255,255,0.05); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); color: #ECF3EE">
+<button type="button" aria-label="Add task" style="width: 48px; height: 48px; border: 0; border-radius: 14px; background: #4ADE80; color: #04130A; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 0 20px rgba(74,222,128,0.35)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+</form>
+
+<div style="margin: 16px 20px 0; display: flex; flex-direction: column; gap: 8px">
+<label style="display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 13px 14px; cursor: pointer">
+<input type="checkbox">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 5px"><span style="font-size: 15px">Pay electricity bill</span><span style="align-self: flex-start; font-size: 11px; font-weight: 600; color: #5EEAD4; background: rgba(94,234,212,0.12); border-radius: 6px; padding: 2px 6px">From Future · set on 21 Nov</span></span>
+</label>
+<label style="display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 13px 14px; cursor: pointer">
+<input type="checkbox">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 5px"><span style="font-size: 15px">Call the bank about my card</span><span style="align-self: flex-start; font-size: 11px; font-weight: 600; color: #F5B97A; background: rgba(245,185,122,0.14); border-radius: 6px; padding: 2px 6px">Brought back from Past · 27 Nov</span></span>
+</label>
+<label style="display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 13px 14px; cursor: pointer">
+<input type="checkbox">
+<span style="flex: 1; font-size: 15px">Finish chapter 4 notes</span>
+</label>
+<label style="display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 14px; padding: 13px 14px; cursor: pointer">
+<input type="checkbox" checked>
+<span style="flex: 1; font-size: 15px; color: #7F948A; text-decoration: line-through">30-minute run</span>
+</label>
+<label style="display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 14px; padding: 13px 14px; cursor: pointer">
+<input type="checkbox" checked>
+<span style="flex: 1; font-size: 15px; color: #7F948A; text-decoration: line-through">Reply to client email</span>
+</label>
+</div>
+
+<p style="margin: 14px 20px 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9FB3A8">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+Anything unchecked moves to Past at midnight.
+</p>
+
+<nav aria-label="Main" style="margin-top: auto; display: flex; border-top: 1px solid rgba(255,255,255,0.10); background: rgba(5,8,7,0.55); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 6px 12px 22px">
+<a href="Main.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; text-decoration: none; color: #4ADE80; font-size: 12px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Tasks</a>
+<a href="Rank.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; text-decoration: none; color: #9FB3A8; font-size: 12px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Rank</a>
+<a href="Profile.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; text-decoration: none; color: #9FB3A8; font-size: 12px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

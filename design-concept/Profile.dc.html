@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#050807;color:#ECF3EE;color-scheme:dark}
+a{color:#4ADE80}a:hover{color:#86EFAC}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: radial-gradient(440px circle at 10% 20%, rgba(34,197,94,0.30), transparent 70%), radial-gradient(380px circle at 100% 90%, rgba(16,185,129,0.18), transparent 70%), #050807; color: #ECF3EE; display: flex; flex-direction: column; padding-top: 44px">
+<header style="padding: 8px 20px 0; display: flex; align-items: center; gap: 14px">
+<div aria-hidden="true" style="width: 60px; height: 60px; border-radius: 50%; background: #4ADE80; color: #04130A; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600; box-shadow: 0 0 24px rgba(74,222,128,0.4)">Y</div>
+<div style="flex: 1">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600">@your_name</h1>
+<p style="margin: 2px 0 0; font-size: 13px; color: #9FB3A8">Member since Oct 2026 · Rank #4</p>
+</div>
+<button type="button" aria-label="Settings" style="width: 44px; height: 44px; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; background: rgba(255,255,255,0.06); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); color: #ECF3EE; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+</header>
+
+<section aria-label="Points this week" style="margin: 20px 20px 0; background: linear-gradient(135deg, rgba(74,222,128,0.22), rgba(74,222,128,0.04)); border: 1px solid rgba(74,222,128,0.35); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-radius: 18px; padding: 18px; display: flex; align-items: center; gap: 16px">
+<div style="flex: 1">
+<p style="margin: 0; font-size: 13px; color: #B8D9C4">Points this week</p>
+<p style="margin: 4px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; font-weight: 700; line-height: 1; color: #4ADE80">1,240</p>
+<p style="margin: 8px 0 0; font-size: 12px; color: #B8D9C4">Up 180 from last week</p>
+</div>
+<div style="width: 136px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start">
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #B8D9C4">+10 for every task done. Bigger lists earn more.</p>
+<a href="Points.dc.html" style="min-height: 36px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; background: rgba(74,222,128,0.18); border: 1px solid rgba(74,222,128,0.40); color: #ECF3EE; text-decoration: none; font-size: 13px; font-weight: 600">How points work</a>
+</div>
+</section>
+
+<div style="margin: 12px 20px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 12px">
+<p style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">12</p>
+<p style="margin: 2px 0 0; font-size: 12px; color: #9FB3A8">Day streak</p>
+</div>
+<div style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 12px">
+<p style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">82%</p>
+<p style="margin: 2px 0 0; font-size: 12px; color: #9FB3A8">Done on time</p>
+</div>
+<div style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 12px">
+<p style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">58</p>
+<p style="margin: 2px 0 0; font-size: 12px; color: #9FB3A8">Done this week</p>
+</div>
+</div>
+
+<section style="margin: 16px 20px 0; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 16px; padding: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">Last 5 weeks</h2>
+<span style="font-size: 12px; color: #9FB3A8">Share of each day's tasks done</span>
+</div>
+<div role="img" aria-label="Completion heatmap for the last 35 days" style="margin-top: 12px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{ cells }}" as="c" hint-placeholder-count="35">
+<div style="aspect-ratio: 1; border-radius: 6px; background: {{ c.bg }}"></div>
+</sc-for>
+</div>
+<div aria-hidden="true" style="margin-top: 10px; display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 11px; color: #9FB3A8">Less<span style="width: 12px; height: 12px; border-radius: 3px; background: rgba(255,255,255,0.08)"></span><span style="width: 12px; height: 12px; border-radius: 3px; background: #166534"></span><span style="width: 12px; height: 12px; border-radius: 3px; background: #22C55E"></span><span style="width: 12px; height: 12px; border-radius: 3px; background: #86EFAC"></span>More</div>
+</section>
+
+<section style="margin: 16px 20px 0">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">Members</h2>
+<a href="Rank.dc.html" style="font-size: 13px; font-weight: 600; text-decoration: none">See rank</a>
+</div>
+<div style="margin-top: 10px; display: flex; gap: 10px">
+<sc-for list="{{ members }}" as="m" hint-placeholder-count="5">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div aria-hidden="true" style="width: 48px; height: 48px; border-radius: 50%; background: {{ m.bg }}; border: 1px solid rgba(255,255,255,0.18); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600">{{ m.initial }}</div>
+<span style="font-size: 12px; color: #9FB3A8">@{{ m.name }}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<nav aria-label="Main" style="margin-top: auto; display: flex; border-top: 1px solid rgba(255,255,255,0.10); background: rgba(5,8,7,0.55); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 6px 12px 22px">
+<a href="Main.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; text-decoration: none; color: #9FB3A8; font-size: 12px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Tasks</a>
+<a href="Rank.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; text-decoration: none; color: #9FB3A8; font-size: 12px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Rank</a>
+<a href="Profile.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; text-decoration: none; color: #4ADE80; font-size: 12px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const shades = ['rgba(255,255,255,0.08)', '#166534', '#22C55E', '#86EFAC'];
+const levels = [1,2,3,3,2,0,1, 2,3,3,1,2,3,2, 3,3,2,3,3,1,2, 3,3,3,2,3,3,3, 3,3,2,3,3,3,2];
+const cells = levels.map((l) => ({ bg: shades[l] }));
+const members = [
+{ name: 'nadia', initial: 'N', bg: '#0F766E' },
+{ name: 'rafi', initial: 'R', bg: '#9A3412' },
+{ name: 'mila', initial: 'M', bg: '#15803D' },
+{ name: 'tanvir', initial: 'T', bg: '#5B21B6' },
+{ name: 'ayesha', initial: 'A', bg: '#334155' }
+];
+return { cells, members };
+}
+}
+</script>
+</body>
+</html>

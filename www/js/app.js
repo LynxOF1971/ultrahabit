@@ -1,0 +1,1746 @@
+import { createStore } from './store.js';
+import { config } from './config.js';
+import * as D from './dates.js';
+import { RULES, summarize, countsFromTasks, scoreDays } from './scoring.js';
+import { updateWidget } from './widget.js';
+import { syncReminders, notificationsAvailable, notificationPermission, sendTestNotification } from './notify.js';
+import { getSettings, saveSettings } from './settings.js';
+import { randomQuote } from './quotes.js';
+import * as motion from './motion.js';
+import { morph } from './morph.js';
+import { dailySeries, chartSvg, activeDays } from './chart.js';
+import * as updater from './updater.js';
+
+let $view = document.getElementById('view'); // screens draw into a draft copy, see render()
+const $nav = document.getElementById('nav');
+const $banner = document.getElementById('banner');
+const $toast = document.getElementById('toast');
+const $upnext = document.getElementById('upnext');
+
+const state = {
+  store: null,
+  user: null,
+  tasks: [],
+  habits: [],
+  habitLogs: [], // last 35 days: [{ habit_id, d, value }]
+  today: D.today(),
+  rankPeriod: 'week',
+  board: null, // { profiles, counts } for Profile and Rank
+  authError: '',
+  pendingPhoto: null, // data URL chosen on the Create account page
+  busy: false,
+};
+
+// ───────────────────────── helpers ─────────────────────────
+
+const esc = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const svg = (body, extra = '') =>
+  `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${body}</svg>`;
+
+const icon = {
+  list: svg('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
+  trophy: svg('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'),
+  user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  flame: svg('<path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-2 0-4-2-6-1 4-4 6-4 11 0 4 3 8 7 8z"/>', 'width="16" height="16"'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.4"'),
+  clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 'width="15" height="15"'),
+  back: svg('<path d="M15 18l-6-6 6-6"/>', 'width="18" height="18"'),
+  lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 'width="16" height="16"'),
+  trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', 'width="18" height="18"'),
+  undo: svg('<path d="M9 14l-5-5 5-5M4 9h11a5 5 0 0 1 0 10h-3"/>', 'width="16" height="16"'),
+  habit: svg('<path d="M21 12a9 9 0 1 1-6.2-8.56"/><path d="M22 4L12 14l-3-3"/>'),
+  minus: svg('<path d="M5 12h14"/>', 'stroke-width="2.4"'),
+  plusSm: svg('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.4"'),
+  camera: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', 'width="18" height="18"'),
+  check: svg('<path d="M5 12l5 5L20 7"/>', 'width="18" height="18" stroke-width="2.6"'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', 'width="20" height="20"'),
+  bolt: svg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', 'width="16" height="16"'),
+  calendar: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>', 'width="26" height="26"'),
+  history: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>', 'width="26" height="26"'),
+  skip: svg('<path d="M6 5l9 7-9 7z"/><path d="M18 5v14"/>', 'width="20" height="20" stroke-width="2.4"'),
+  bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', 'width="18" height="18"'),
+};
+
+const HABIT_PRESETS = [
+  { name: 'Water', target: 8, unit: 'glasses' },
+  { name: 'Gym', target: 1, unit: '' },
+  { name: 'Study', target: 2, unit: 'hours' },
+  { name: 'Sleep', target: 7, unit: 'hours' },
+  { name: 'Read', target: 20, unit: 'pages' },
+  { name: 'Walk', target: 30, unit: 'min' },
+];
+
+const AVATAR_COLORS = ['#0f766e', '#9a3412', '#15803d', '#5b21b6', '#334155', '#1d4ed8', '#9d174d', '#854d0e'];
+function avatarColor(name) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+const initial = (name) => esc(name.charAt(0).toUpperCase());
+// Only show photos from our own storage (or demo-mode data URLs).
+const safePhoto = (url) =>
+  typeof url === 'string' && (/^data:image\/(jpeg|png|webp);base64,/.test(url) || /^https:\/\//.test(url)) ? url : '';
+
+const avatar = (name, url, extraClass = '') => {
+  const photo = safePhoto(url);
+  return photo
+    ? `<img class="avatar ${extraClass}" src="${esc(photo)}" alt="" aria-hidden="true">`
+    : `<div class="avatar ${extraClass}" aria-hidden="true" style="background:${avatarColor(name)}">${initial(name)}</div>`;
+};
+
+const photoOf = (username) =>
+  username === state.user?.username
+    ? state.user.avatar_url
+    : state.board?.profiles.find((p) => p.username === username)?.avatar_url;
+
+// Crop to a square and shrink, so photos stay small (about 20–40 KB).
+function resizePhoto(file, size = 256) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('Please choose a photo (JPG or PNG).'));
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      canvas
+        .getContext('2d')
+        .drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("That photo couldn't be opened. Try a JPG or PNG."));
+    };
+    img.src = url;
+  });
+}
+
+const signed = (n) => (n > 0 ? `+${n}` : String(n));
+const nf = (n) => n.toLocaleString();
+const createdDay = (t) => D.fmt(new Date(t.created_at));
+const isFresh = (t) => Date.now() - new Date(t.created_at).getTime() < 15 * 60 * 1000;
+
+let toastTimer;
+function toast(message, bad = false) {
+  $toast.textContent = message;
+  $toast.classList.toggle('bad', bad);
+  $toast.classList.remove('out');
+  $toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    $toast.classList.add('out');
+    toastTimer = setTimeout(() => ($toast.hidden = true), 260);
+  }, 3200);
+}
+
+// Where is the app running? Decides which "get the app" hint to show.
+const isNativeApp = () => Boolean(window.Capacitor?.isNativePlatform?.());
+const isInstalled = () =>
+  window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isAndroidBrowser = () => /Android/i.test(navigator.userAgent) && !isNativeApp();
+const isIOSBrowser = () =>
+  (/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) &&
+  !isInstalled();
+
+function getAppHint() {
+  if (isAndroidBrowser() && config.ANDROID_APK_URL) {
+    return `<a class="get-app glass" href="${esc(config.ANDROID_APK_URL)}">
+      <img src="icons/icon-192.png" alt="" width="40" height="40">
+      <span><b>Get the Android app</b><small>Download UltraHabit.apk, then open it to install</small></span></a>`;
+  }
+  if (isIOSBrowser()) {
+    return `<p class="get-app glass"><img src="icons/icon-192.png" alt="" width="40" height="40">
+      <span><b>Add UltraHabit to your Home Screen</b><small>Tap Share, then Add to Home Screen</small></span></p>`;
+  }
+  return '';
+}
+
+function route() {
+  const r = location.hash.replace('#', '');
+  return ['today', 'past', 'future', 'habits', 'profile', 'rank', 'points', 'settings'].includes(r) ? r : 'today';
+}
+
+// ───────────────────────── derived data ─────────────────────────
+
+function sections() {
+  const t = state.today;
+  const live = state.tasks.filter((x) => !x.dropped);
+  const byCreated = (a, b) => (a.created_at < b.created_at ? -1 : 1);
+  const today = live
+    .filter((x) => x.due_date === t)
+    .sort((a, b) => (a.done === b.done ? byCreated(a, b) : a.done ? 1 : -1));
+  const past = live
+    .filter((x) => x.due_date < t && !x.done)
+    .sort((a, b) => (a.due_date === b.due_date ? byCreated(a, b) : a.due_date < b.due_date ? 1 : -1));
+  const future = live
+    .filter((x) => x.due_date > t)
+    .sort((a, b) => (a.due_date === b.due_date ? byCreated(a, b) : a.due_date < b.due_date ? -1 : 1));
+  return { today, past, future };
+}
+
+function periodStart(period) {
+  if (period === 'week') return D.startOfWeek(state.today);
+  if (period === 'month') return D.startOfMonth(state.today);
+  return null;
+}
+
+function mySummary(since = D.startOfWeek(state.today)) {
+  return summarize(countsFromTasks(state.tasks), state.today, since);
+}
+
+function leaderboard(period) {
+  if (!state.board) return [];
+  const since = periodStart(period);
+  const byUser = new Map(state.board.profiles.map((p) => [p.username, []]));
+  for (const row of state.board.counts) {
+    if (!byUser.has(row.username)) byUser.set(row.username, []);
+    byUser.get(row.username).push(row);
+  }
+  return [...byUser.entries()]
+    .map(([username, rows]) => ({ username, ...summarize(rows, state.today, since) }))
+    .sort((a, b) => b.points - a.points || b.done - a.done || a.username.localeCompare(b.username))
+    .map((r, i) => ({ ...r, rank: i + 1 }));
+}
+
+async function loadBoard() {
+  try {
+    const [profiles, counts] = await Promise.all([state.store.listProfiles(), state.store.dayCounts()]);
+    state.board = { profiles, counts };
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+// ───────────────────────── views ─────────────────────────
+
+// Frosted top bar: big title on the left, round buttons on the right.
+function topbar(title) {
+  const u = state.user;
+  const streak = mySummary().streak;
+  return `<header class="topbar">
+    <h1 class="topbar-title">${esc(title)}</h1>
+    <div class="topbar-actions">
+      ${streak ? `<span class="round-chip" title="${streak}-day streak">${icon.flame}${streak}</span>` : ''}
+      <a class="round-btn" href="#settings" aria-label="Settings">${icon.bell}</a>
+      <a class="round-btn ring" href="#profile" aria-label="Profile">${avatar(u.username, u.avatar_url, 'sm')}</a>
+    </div>
+  </header>`;
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 22 ? 'Good evening' : 'Good night';
+}
+
+// Big gradient card at the top of Today: where you stand and what to do next.
+function heroCard(s, me) {
+  const total = s.today.length;
+  const done = s.today.filter((x) => x.done).length;
+  const need = Math.max(0, Math.ceil(total * RULES.fullListRatio) - done);
+  let badge, title, sub, button;
+  if (!total) {
+    badge = 'Plan your day';
+    title = 'A fresh list';
+    sub = 'Write down what you want to finish today. Bigger lists earn more points.';
+    button = `<button class="hero-btn" data-act="focus-add">${icon.plus}Add a task</button>`;
+  } else if (done === total) {
+    badge = 'All done';
+    title = 'You cleared today';
+    sub = `${signed(me.todayPoints)} points today. Plan tomorrow while you're on a roll.`;
+    button = `<a class="hero-btn" href="#future">${icon.calendar}Plan ahead</a>`;
+  } else {
+    badge = "Today's goal";
+    title = `${done} of ${total} done`;
+    sub = need ? `Finish ${need} more for ×${RULES.fullListMultiplier} points today.` : `Bonus unlocked. Every extra task counts.`;
+    button = `<button class="hero-btn" data-act="focus-add">${icon.plus}Add a task</button>`;
+  }
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return `<section class="hero" data-key="hero">
+    <span class="hero-badge">${icon.bolt}${esc(badge)}</span>
+    <h2 class="hero-title">${esc(title)}</h2>
+    <p class="hero-sub">${esc(sub)}</p>
+    <div class="hero-row">
+      ${button}
+      <span class="hero-pts ${me.todayPoints < 0 ? 'neg' : ''}">${signed(me.todayPoints)} pts</span>
+    </div>
+    <div class="bar hero-bar" role="progressbar" aria-label="Today's progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="bar-fill" data-bar="today" style="width:${pct}%"></div></div>
+  </section>`;
+}
+
+// The person the grey line follows: the top of this week's rank (or #2 if that's you).
+function rival() {
+  const rows = leaderboard('week');
+  const me = state.user.username;
+  const r = rows[0]?.username === me ? rows[1] : rows[0];
+  if (!r) return null;
+  const counts = state.board.counts.filter((c) => c.username === r.username);
+  return { username: r.username, rank: r.rank, counts };
+}
+
+// The last n finished days (up to yesterday) for you and the top member, plus today's
+// points so far as a separate "live" value, so the curve doesn't dive every morning.
+function graphSeries(n) {
+  const raw = dailySeries(countsFromTasks(state.tasks), state.today, n + 1);
+  const today = raw[raw.length - 1];
+  const top = state.board ? rival() : null;
+  return {
+    mine: raw.slice(0, -1),
+    live: today.done > 0 ? today.points : null,
+    top,
+    theirs: top ? dailySeries(top.counts, state.today, n + 1).slice(0, -1) : null,
+  };
+}
+
+// Animated streak card: a flickering flame, the count rolling up, and the last 7 days
+// lighting up one by one (a day counts when you finish ${RULES.streakMinDone}+ tasks).
+function streakCard() {
+  const streak = mySummary().streak;
+  const days = new Map(scoreDays(countsFromTasks(state.tasks), state.today).map((x) => [x.d, x]));
+  const week = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = D.addDays(state.today, -i);
+    const x = days.get(d);
+    const ok = x && x.done >= RULES.streakMinDone;
+    const cls = ok ? 'on' : i === 0 ? 'now' : 'off';
+    week.push(`<li class="${cls}" style="--k:${6 - i}"><span>${esc(D.weekdayShort(d).charAt(0))}</span><i>${ok ? icon.flame : ''}</i></li>`);
+  }
+  const doneToday = days.get(state.today)?.done || 0;
+  const need = Math.max(0, RULES.streakMinDone - doneToday);
+  const note = streak
+    ? need
+      ? `Finish ${need} more today to keep it going.`
+      : `Today counts. See you tomorrow.`
+    : `Finish ${RULES.streakMinDone} tasks in a day to start a streak.`;
+  return `<section class="streak-card glass ${streak ? 'lit' : ''}" data-key="streak-card">
+    <div class="streak-flame" aria-hidden="true">
+      <span class="flame-glow"></span>
+      <svg viewBox="0 0 24 24" width="54" height="54"><defs><linearGradient id="fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f97316"/><stop offset="0.55" stop-color="#f5b97a"/><stop offset="1" stop-color="#fde68a"/></linearGradient></defs>
+        <path class="flame-outer" d="M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-2 0-4-2-6-1 4-4 6-4 11 0 4 3 8 7 8z" fill="url(#fl)"/>
+        <path class="flame-inner" d="M12 21c2 0 3.5-1.5 3.5-3.6 0-2-1.4-3-2-4.6-.6 1-1.2 1.5-2.2 1.5 0-1 0-2-1-3-.6 2-2 3-2 5.6 0 2.4 1.7 4.1 3.7 4.1z" fill="#fff7d6"/>
+      </svg>
+    </div>
+    <div class="streak-text">
+      <p class="streak-count"><b class="streak-num" style="--to:${streak}">${streak}</b><span>day${streak === 1 ? '' : 's'} in a row</span></p>
+      <p class="streak-note">${esc(note)}</p>
+    </div>
+    <ol class="streak-week" aria-label="Last 7 days">${week.join('')}</ol>
+  </section>`;
+}
+
+// Your points per day vs the top-ranked member, as a glowing curve.
+const CHART_RANGES = {
+  week: { days: 7, label: 'Week', note: 'last 7 days' },
+  month: { days: 30, label: 'Month', note: 'last 30 days' },
+  year: { days: 364, label: 'Year', note: 'last 12 months, weekly average' },
+};
+
+// A year of days is too busy to read, so it becomes 52 weekly averages.
+function weekly(series) {
+  const out = [];
+  for (let i = 0; i < series.length; i += 7) {
+    const chunk = series.slice(i, i + 7);
+    out.push({ points: Math.round(chunk.reduce((t, x) => t + x.points, 0) / chunk.length), done: chunk.reduce((t, x) => t + x.done, 0) });
+  }
+  return out;
+}
+
+function consistencyPanel(id) {
+  const range = CHART_RANGES[state.chartRange] ? state.chartRange : 'week';
+  const { days: n, note } = CHART_RANGES[range];
+  const { mine, live, top, theirs } = graphSeries(n);
+  const sum = (a) => a.reduce((t, x) => t + x.points, 0);
+  const active = activeDays(mine);
+  const year = range === 'year';
+  const plotMine = year ? weekly(mine) : mine;
+  const plotTop = theirs && (year ? weekly(theirs) : theirs);
+  const seg = Object.entries(CHART_RANGES)
+    .map(([key, r]) => `<button type="button" data-act="chart-range" data-range="${key}" aria-pressed="${range === key}">${r.label}</button>`)
+    .join('');
+  return `<section class="panel glass chart-panel" data-key="chart-${id}">
+    <div class="panel-head"><h2>Consistency</h2><span>Points per day · ${note}</span></div>
+    <div class="chart-stats">
+      <div><b>${active}<small>/${n}</small></b><span>active days</span></div>
+      <div><b>${nf(Math.round(sum(mine) / n))}</b><span>avg pts a day</span></div>
+      ${theirs ? `<div><b class="muted">${nf(Math.round(sum(theirs) / n))}</b><span>@${esc(top.username)}</span></div>` : ''}
+    </div>
+    <div class="chart-box" data-key="chart-${id}-${range}">${chartSvg({
+      mine: plotMine.map((x) => x.points),
+      top: plotTop && plotTop.map((x) => x.points),
+      live: year ? null : live,
+      id: `${id}-${range}`,
+    })}</div>
+    <div class="chart-legend">
+      <span><i class="lg-you"></i>You · ${nf(sum(mine))} pts</span>
+      ${live != null && !year ? `<span><i class="lg-live"></i>Today so far · ${nf(live)}</span>` : ''}
+      ${theirs ? `<span><i class="lg-top"></i>@${esc(top.username)} ${top.rank === 1 ? '(top)' : `(#${top.rank})`} · ${nf(sum(theirs))}</span>` : `<span class="muted">The top member shows here once others join</span>`}
+    </div>
+    <div class="seg seg-flush seg-small" data-pill="range-${id}" role="group" aria-label="Time range">${seg}</div>
+  </section>`;
+}
+
+// Big rounded shortcut tiles.
+function quickTiles(s) {
+  const habitsDone = state.habits.filter((h) => habitValue(h.id, state.today) >= (h.target || 1)).length;
+  const me = leaderboard('week').find((r) => r.username === state.user.username);
+  const tile = (href, ic, big, label, cls = '') =>
+    `<a class="tile ${cls}" href="${href}" data-key="tile-${href.slice(1)}"><span class="tile-icon">${ic}</span><b>${big}</b><span>${label}</span></a>`;
+  return `<div class="section-head"><h2>Quick access</h2></div>
+  <div class="tiles">
+    ${tile('#habits', icon.habit, `${habitsDone}/${state.habits.length}`, 'Habits today')}
+    ${tile('#future', icon.calendar, s.future.length, 'Planned ahead', 'teal')}
+    ${tile('#past', icon.history, s.past.length, 'Waiting in Past', 'amber')}
+    ${tile('#rank', icon.trophy, me ? `#${me.rank}` : '–', 'Rank this week', 'teal')}
+  </div>`;
+}
+
+// Floating "Up next" bar: the next unfinished task, finish it in one tap.
+function renderUpNext(r) {
+  const pending = state.user && ['today', 'habits'].includes(r) ? sections().today.filter((t) => !t.done) : [];
+  if (!pending.length) return morph($upnext, '');
+  const i = (state.upNextIndex || 0) % pending.length;
+  const t = pending[i];
+  const total = sections().today.length;
+  morph(
+    $upnext,
+    `<div class="upnext" data-key="upnext">
+      <div class="upnext-art" aria-hidden="true"><b>${total - pending.length}</b><span>/${total}</span></div>
+      <div class="upnext-text"><b>${esc(t.title)}</b><span>Up next · ${pending.length} left</span></div>
+      <button class="upnext-done" data-act="finish-next" data-id="${esc(t.id)}" aria-label="Finish ${esc(t.title)}">${icon.check}</button>
+      ${pending.length > 1 ? `<button class="upnext-skip" data-act="skip-next" aria-label="Show another task">${icon.skip}</button>` : ''}
+    </div>`
+  );
+}
+
+function tabs(active, s) {
+  const tab = (id, label, n, cls) =>
+    `<a class="tab" href="#${id}" ${active === id ? 'aria-current="page"' : ''}>${label} <span class="count ${cls}">${n}</span></a>`;
+  return `<nav class="tabs" data-pill="sections" aria-label="Sections">
+    ${tab('past', 'Past', s.past.length, 'past')}
+    ${tab('today', 'Today', s.today.length, 'today')}
+    ${tab('future', 'Future', s.future.length, 'future')}
+  </nav>`;
+}
+
+function renderNav(r) {
+  const active = ['today', 'past', 'future'].includes(r) ? 'tasks' : ['points', 'settings'].includes(r) ? 'profile' : r;
+  const link = (id, href, label, ic) =>
+    `<a href="${href}" ${active === id ? 'aria-current="page"' : ''} aria-label="${label}">${ic}<span class="lbl">${label}</span></a>`;
+  morph($nav, `<div class="tabbar-inner" data-pill="nav">
+    ${link('tasks', '#today', 'Tasks', icon.list)}
+    ${link('habits', '#habits', 'Habits', icon.habit)}
+    ${link('rank', '#rank', 'Rank', icon.trophy)}
+    ${link('profile', '#profile', 'Profile', icon.user)}
+  </div>`);
+}
+
+function taskItem(t) {
+  let badge = '';
+  if (t.moved_from && t.moved_from > t.due_date) {
+    badge = `<span class="badge teal">Finished early · was due ${esc(D.shortDate(t.moved_from))}</span>`;
+  } else if (t.moved_from) {
+    badge = `<span class="badge amber">Brought back from Past · ${esc(D.shortDate(t.moved_from))}</span>`;
+  } else if (createdDay(t) < t.due_date) {
+    badge = `<span class="badge teal">From Future · set on ${esc(D.shortDate(createdDay(t)))}</span>`;
+  }
+  const canDelete = !t.done && isFresh(t);
+  return `<li class="task ${t.done ? 'is-done' : ''}" data-key="task-${esc(t.id)}">
+    <label class="task-main">
+      <input type="checkbox" data-act="toggle" data-id="${esc(t.id)}" ${t.done ? 'checked' : ''}>
+      <span class="task-text"><span class="task-title"><span class="strike">${esc(t.title)}</span></span>${badge}</span>
+    </label>
+    ${canDelete ? `<button class="btn-ghost-icon" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}" title="You can delete a task for 15 minutes after adding it">${icon.trash}</button>` : ''}
+  </li>`;
+}
+
+function renderToday() {
+  const s = sections();
+  const t = state.today;
+  const done = s.today.filter((x) => x.done).length;
+  const pct = s.today.length ? Math.round((done / s.today.length) * 100) : 0;
+  const me = mySummary();
+
+  $view.innerHTML = `
+    ${topbar('Tasks')}
+    ${tabs('today', s)}
+    <section class="greet">
+      <h2 class="hello">${greeting()}</h2>
+      <p class="caps">${esc(D.weekday(t))}, ${esc(D.longDate(t))}</p>
+    </section>
+    <div data-key="progress-today">${heroCard(s, me)}</div>
+    <form class="add-row" data-form="add-today" autocomplete="off">
+      <label for="newtask" class="sr-only">New task for today</label>
+      <input id="newtask" name="title" class="input" placeholder="Add a task for today" maxlength="200" required>
+      <button class="btn-icon primary" aria-label="Add task">${icon.plus}</button>
+    </form>
+    ${
+      s.today.length
+        ? `<ul class="list">${s.today.map(taskItem).join('')}</ul>`
+        : `<p class="empty">A fresh day. Add what you want to get done, or plan ahead in Future.</p>`
+    }
+    <p class="hint">${icon.clock} Anything unchecked moves to Past at midnight.</p>
+    ${quickTiles(s)}
+  `;
+}
+
+function renderPast() {
+  const s = sections();
+  const groups = new Map();
+  for (const t of s.past) {
+    if (!groups.has(t.due_date)) groups.set(t.due_date, []);
+    groups.get(t.due_date).push(t);
+  }
+
+  const card = (t) => `<div class="card glass" data-key="task-${esc(t.id)}">
+    <span class="card-title">${esc(t.title)}</span>
+    <div class="btn-row">
+      <button class="btn primary" data-act="move" data-id="${esc(t.id)}">${icon.undo}Move to today</button>
+      <button class="btn secondary" data-act="drop" data-id="${esc(t.id)}">Let go</button>
+    </div>
+  </div>`;
+
+  $view.innerHTML = `
+    ${topbar('Tasks')}
+    ${tabs('past', s)}
+    <p class="lede" style="margin: 18px var(--gutter) 0">Tasks you didn't finish on their day land here. Bring one back to today, or let it go.</p>
+    ${
+      groups.size
+        ? [...groups.entries()]
+            .map(
+              ([d, items]) => `<section class="group">
+          <h2 class="group-title">${esc(D.relativeLabel(d, state.today))}</h2>
+          ${items.map(card).join('')}
+        </section>`
+            )
+            .join('')
+        : `<p class="empty">Nothing left behind. Nice.</p>`
+    }
+  `;
+}
+
+function renderFuture() {
+  const s = sections();
+  const tomorrow = D.addDays(state.today, 1);
+  const groups = new Map();
+  for (const t of s.future) {
+    if (!groups.has(t.due_date)) groups.set(t.due_date, []);
+    groups.get(t.due_date).push(t);
+  }
+
+  $view.innerHTML = `
+    ${topbar('Tasks')}
+    ${tabs('future', s)}
+    <form class="plan glass" data-form="add-future" autocomplete="off">
+      <label class="field-label" for="ftask">Plan a task</label>
+      <input id="ftask" name="title" class="input" placeholder="What needs doing?" maxlength="200" required>
+      <div class="plan-row">
+        <label for="fdate" class="sr-only">Date</label>
+        <input id="fdate" name="date" type="date" class="input" min="${tomorrow}" value="${tomorrow}" required>
+        <button class="btn primary">Schedule</button>
+      </div>
+      <p class="small">It shows up in Today on that date by itself. Done early? Tick it off below and it counts for today.</p>
+    </form>
+    ${
+      groups.size
+        ? `<div class="days">${[...groups.entries()]
+            .map(
+              ([d, items]) => `<section class="day" aria-label="${esc(D.longDate(d))}">
+          <div class="date-col"><div class="dow">${esc(D.weekdayShort(d))}</div><div class="num">${D.dayNum(d)}</div></div>
+          <ul class="day-items">${items
+            .map(
+              (t) => `<li class="day-item" data-key="task-${esc(t.id)}"><label class="task-main">
+                <input type="checkbox" data-act="toggle" data-id="${esc(t.id)}" aria-label="Finish ${esc(t.title)} early">
+                <span class="task-title">${esc(t.title)}</span></label>
+              <button class="btn-ghost-icon" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}">${icon.trash}</button></li>`
+            )
+            .join('')}</ul>
+        </section>`
+            )
+            .join('')}</div>`
+        : `<p class="empty">Nothing planned yet. Give a task a date and it will wait here.</p>`
+    }
+  `;
+}
+
+// ── Habits ──
+
+function habitValue(habitId, d) {
+  const log = state.habitLogs.find((l) => l.habit_id === habitId && l.d === d);
+  return log ? log.value : 0;
+}
+
+function habitStreak(h) {
+  let d = state.today;
+  if (habitValue(h.id, d) < h.target) d = D.addDays(d, -1); // today isn't over yet
+  let n = 0;
+  while (habitValue(h.id, d) >= h.target) {
+    n += 1;
+    d = D.addDays(d, -1);
+  }
+  return n;
+}
+
+function habitCard(h) {
+  const v = habitValue(h.id, state.today);
+  const done = v >= h.target;
+  const pct = Math.min(100, Math.round((v / h.target) * 100));
+  const streak = habitStreak(h);
+  const unit = h.unit ? ` ${esc(h.unit)}` : '';
+  const counted = h.target > 1 || h.unit;
+
+  const week = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = D.addDays(state.today, -i);
+    const val = habitValue(h.id, d);
+    const cls = val >= h.target ? 'full' : val > 0 ? 'part' : '';
+    week.push(
+      `<span class="dot ${cls} ${i === 0 ? 'today' : ''}" title="${esc(D.shortDate(d))}: ${val}/${h.target}"><small>${esc(
+        D.weekdayShort(d).charAt(0)
+      )}</small></span>`
+    );
+  }
+
+  const controls = counted
+    ? `<div class="stepper">
+        <button class="step" data-act="habit-step" data-id="${esc(h.id)}" data-delta="-1" aria-label="One less ${esc(h.name)}" ${v === 0 ? 'disabled' : ''}>${icon.minus}</button>
+        <span class="step-val" aria-live="polite"><b>${v}</b> / ${h.target}${unit}</span>
+        <button class="step plus" data-act="habit-step" data-id="${esc(h.id)}" data-delta="1" aria-label="One more ${esc(h.name)}">${icon.plusSm}</button>
+      </div>`
+    : `<button class="btn ${done ? 'primary' : 'secondary'} habit-toggle" data-act="habit-toggle" data-id="${esc(h.id)}" aria-pressed="${done}">
+        ${done ? `${icon.check} Done today` : 'Mark done'}</button>`;
+
+  return `<li class="habit glass ${done ? 'is-done' : ''}" data-key="habit-${esc(h.id)}">
+    <div class="habit-top">
+      <div class="habit-name">
+        <b>${esc(h.name)}</b>
+        <span>${counted ? `${h.target}${unit} a day` : 'Once a day'}${streak ? ` · ${streak}-day streak` : ''}</span>
+      </div>
+      <button class="btn-ghost-icon" data-act="habit-remove" data-id="${esc(h.id)}" aria-label="Remove ${esc(h.name)}">${icon.trash}</button>
+    </div>
+    ${counted ? `<div class="bar"><div class="bar-fill" data-bar="habit-${esc(h.id)}" style="width:${pct}%"></div></div>` : ''}
+    <div class="habit-bottom">
+      <div class="week" aria-label="Last 7 days">${week.join('')}</div>
+      ${controls}
+    </div>
+  </li>`;
+}
+
+function renderHabits() {
+  const t = state.today;
+  const doneCount = state.habits.filter((h) => habitValue(h.id, t) >= h.target).length;
+  const pct = state.habits.length ? Math.round((doneCount / state.habits.length) * 100) : 0;
+  const have = new Set(state.habits.map((h) => h.name.toLowerCase()));
+  const presets = HABIT_PRESETS.filter((p) => !have.has(p.name.toLowerCase()));
+
+  $view.innerHTML = `
+    ${topbar('Habits')}
+    <section class="greet"><h2 class="hello">Small wins</h2><p class="caps">${esc(D.weekday(t))}, ${esc(D.longDate(t))}</p></section>
+    ${
+      state.habits.length
+        ? `<div class="progress" style="margin-top:18px">
+            <div class="progress-row"><span class="strong">${doneCount} of ${state.habits.length} habits done today</span><span class="pts">${pct}%</span></div>
+            <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
+          </div>
+          <ul class="list habits">${state.habits.map(habitCard).join('')}</ul>`
+        : `<p class="empty">Track the small things you want to do every day, like water, gym, study or sleep. Pick one below or add your own.</p>`
+    }
+    ${
+      presets.length
+        ? `<div class="section-head"><h2>Quick add</h2></div>
+           <div class="chips">${presets
+             .map(
+               (p) =>
+                 `<button class="chip-btn" data-act="habit-preset" data-name="${esc(p.name)}" data-target="${p.target}" data-unit="${esc(p.unit)}">
+                   ${icon.plusSm}${esc(p.name)}${p.unit ? ` · ${p.target} ${esc(p.unit)}` : ''}</button>`
+             )
+             .join('')}</div>`
+        : ''
+    }
+    <form class="plan glass" data-form="add-habit" autocomplete="off">
+      <label class="field-label" for="hname">New habit</label>
+      <input id="hname" name="name" class="input" placeholder="e.g. Meditate" maxlength="60" required>
+      <div class="plan-row">
+        <div class="mini-field">
+          <label for="htarget">Daily goal</label>
+          <input id="htarget" name="target" type="number" class="input" min="1" max="100" value="1" inputmode="numeric" required>
+        </div>
+        <div class="mini-field grow">
+          <label for="hunit">Unit (optional)</label>
+          <input id="hunit" name="unit" class="input" placeholder="glasses, hours, pages…" maxlength="20">
+        </div>
+      </div>
+      <button class="btn primary">Add habit</button>
+    </form>
+    <p class="footnote">${icon.lock}<span>Habits are just for you. Nobody else sees them, and they don't change your points or rank.</span></p>
+  `;
+}
+
+function heatmap() {
+  const counts = new Map(countsFromTasks(state.tasks).map((r) => [r.d, r]));
+  const cells = [];
+  for (let i = 34; i >= 0; i--) {
+    const d = D.addDays(state.today, -i);
+    const r = counts.get(d);
+    let level = 0;
+    if (r && r.done > 0) {
+      const ratio = r.done / r.total;
+      level = ratio >= RULES.fullListRatio ? 3 : ratio >= 0.5 ? 2 : 1;
+    }
+    const label = r ? `${D.shortDate(d)}: ${r.done} of ${r.total} done` : `${D.shortDate(d)}: no tasks`;
+    cells.push(`<div class="${level ? 'l' + level : ''} ${i === 0 ? 'today' : ''}" title="${esc(label)}"></div>`);
+  }
+  return cells.join('');
+}
+
+function renderProfile() {
+  const u = state.user;
+  const week = mySummary(D.startOfWeek(state.today));
+  const last30 = mySummary(D.addDays(state.today, -29));
+  // "On time" only counts days that are over, so today's open tasks don't drag it down.
+  const closed = last30.days.filter((x) => x.d >= D.addDays(state.today, -29) && x.d < state.today);
+  const closedTotal = closed.reduce((a, x) => a + x.total, 0);
+  const closedDone = closed.reduce((a, x) => a + x.done, 0);
+  const onTime = closedTotal ? Math.round((closedDone / closedTotal) * 100) + '%' : '–';
+
+  const board = leaderboard('week');
+  const mine = board.find((r) => r.username === u.username);
+  const members = state.board ? state.board.profiles.filter((p) => p.username !== u.username) : [];
+
+  $view.innerHTML = `
+    <header class="profile-head">
+      <label class="photo-pick" for="photo-input" title="Change profile photo">
+        ${
+          safePhoto(u.avatar_url)
+            ? `<img class="avatar me" src="${esc(u.avatar_url)}" alt="">`
+            : `<span class="avatar me" aria-hidden="true">${initial(u.username)}</span>`
+        }
+        <span class="photo-badge" aria-hidden="true">${icon.camera}</span>
+        <span class="sr-only">Change profile photo</span>
+      </label>
+      <input id="photo-input" class="sr-only" type="file" accept="image/*" data-act="photo-change">
+      <div class="grow">
+        <h1>@${esc(u.username)}</h1>
+        <p class="eyebrow">Member since ${esc(D.monthYear(u.created_at))}${mine ? ` · Rank #${mine.rank}` : ''}</p>
+      </div>
+      <a class="btn-ghost-icon" href="#settings" aria-label="Settings" title="Settings">${icon.gear}</a>
+    </header>
+
+    <section class="score-card" aria-label="Points this week">
+      <div class="grow">
+        <p>Points this week</p>
+        <p class="big">${nf(week.points)}</p>
+        <p style="margin-top:8px">${week.done} tasks done</p>
+      </div>
+      <div class="side">
+        <p>+${RULES.perTask} for every task done. Bigger lists earn more.</p>
+        <a class="link-btn" href="#points">How points work</a>
+      </div>
+    </section>
+
+    <div class="stats">
+      <div class="stat glass"><p class="v">${week.streak}</p><p class="k">Day streak</p></div>
+      <div class="stat glass"><p class="v">${onTime}</p><p class="k">Done on time</p></div>
+      <div class="stat glass"><p class="v">${last30.done}</p><p class="k">Done in 30 days</p></div>
+    </div>
+
+    ${streakCard()}
+    ${state.board ? consistencyPanel('pc') : ''}
+
+    <section class="panel glass">
+      <div class="panel-head"><h2>Last 5 weeks</h2><span>Share of each day's tasks done</span></div>
+      <div class="heat" role="img" aria-label="Completion for the last 35 days">${heatmap()}</div>
+      <div class="legend" aria-hidden="true">Less
+        <i style="background:rgba(255,255,255,0.08)"></i><i style="background:#166534"></i><i style="background:#22c55e"></i><i style="background:#86efac"></i>More</div>
+    </section>
+
+    <div class="section-head"><h2>Members</h2><a href="#rank">See rank</a></div>
+    ${
+      state.board
+        ? members.length
+          ? `<div class="members">${members
+              .map((p) => `<div class="member">${avatar(p.username, p.avatar_url)}<span>@${esc(p.username)}</span></div>`)
+              .join('')}</div>`
+          : `<p class="empty">No one else yet. Share the link so friends can join.</p>`
+        : `<p class="loading" style="padding:12px var(--gutter)">Loading members…</p>`
+    }
+
+    ${getAppHint() ? `<div style="margin: 16px var(--gutter) 0">${getAppHint()}</div>` : ''}
+    <a class="settings-link glass" href="#settings">${icon.bell}<span>Settings<small>Notifications, quotes and widgets</small></span>${icon.back}</a>
+    <div class="signout"><button class="btn secondary block" data-act="signout">Sign out</button></div>
+  `;
+}
+
+// ───────────────────────── settings ─────────────────────────
+
+function renderSettings() {
+  const st = getSettings();
+  const onPhone = notificationsAvailable();
+  const off = !st.notifications || !onPhone;
+  const row = (key, title, note, disabled = false) => `
+    <label class="switch-row ${disabled ? 'is-off' : ''}">
+      <span class="grow"><b>${title}</b><small>${note}</small></span>
+      <input type="checkbox" class="toggle-switch" data-act="setting" data-key="${key}" ${st[key] ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+    </label>`;
+  const quoteSeg = [
+    ['off', 'Off'],
+    ['once', 'Once a day'],
+    ['three', '3 times a day'],
+  ]
+    .map(
+      ([id, label]) =>
+        `<button type="button" data-act="quote-freq" data-value="${id}" aria-pressed="${st.quotes === id}" ${off ? 'disabled' : ''}>${label}</button>`
+    )
+    .join('');
+
+  $view.innerHTML = `
+    <header class="page-head">
+      <a class="back" href="#profile">${icon.back}Profile</a>
+      <h1>Settings</h1>
+      <p class="lede">Choose what pops up on this phone. These settings are saved on this device only.</p>
+    </header>
+
+    ${
+      onPhone
+        ? '<div id="perm-note"></div>'
+        : `<p class="notice">Notifications work in the UltraHabit Android app. On this website they're off.</p>`
+    }
+
+    <section class="panel glass settings">
+      <div class="panel-head"><h2>Notifications</h2></div>
+      ${row('notifications', 'Allow notifications', 'Turn every UltraHabit reminder on or off', !onPhone)}
+      ${row('morning', 'Morning plan · 7:00', "Invites you to write down today's tasks", off)}
+      ${row('hourly', 'Hourly task reminders · 8:00–22:00', 'One pending task pops up each hour, in shuffled turns', off)}
+      ${row('night', 'End-of-day alert · 23:01', 'Red alert with how many tasks are left before midnight', off)}
+    </section>
+
+    <section class="panel glass settings">
+      <div class="panel-head"><h2>Quote notifications</h2><span>${st.quotes === 'three' ? '9:30 · 14:30 · 19:30' : st.quotes === 'once' ? '9:30' : 'Off'}</span></div>
+      <p class="settings-note">A short quote to keep you going, different every time.</p>
+      <div class="seg seg-flush" data-pill="quotes" role="group" aria-label="Quote notifications">${quoteSeg}</div>
+    </section>
+
+    ${
+      onPhone
+        ? `<section class="panel glass settings">
+      <div class="panel-head"><h2>Try it</h2><span>Pops up in 3 seconds</span></div>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn secondary" data-act="test-notify" data-kind="task">Task reminder</button>
+        <button class="btn secondary" data-act="test-notify" data-kind="quote">Quote</button>
+      </div>
+    </section>`
+        : ''
+    }
+
+    ${
+      updater.updatesAvailable()
+        ? `<section class="panel glass settings">
+      <div class="panel-head"><h2>App version</h2><span id="app-version">${esc(state.versionLabel || '')}</span></div>
+      <p class="settings-note">New screens and features arrive by themselves. Bigger updates ask you to tap Install once.</p>
+      <div class="btn-row" style="margin-top:12px"><button class="btn secondary" data-act="check-update">Check for updates</button></div>
+    </section>`
+        : ''
+    }
+
+    <section class="panel glass settings">
+      <div class="panel-head"><h2>Home-screen widgets</h2><span>Android</span></div>
+      <p class="settings-note">Long-press your home screen, tap Widgets, then UltraHabit. Choose from Today, Progress, Habits, Coming up, Rank, Quote and Consistency.</p>
+    </section>
+  `;
+
+  if (onPhone) {
+    notificationPermission().then((perm) => {
+      const box = document.getElementById('perm-note');
+      if (box && perm === 'denied') {
+        box.innerHTML = `<p class="notice">Notifications are blocked for UltraHabit. Turn them on in Android Settings → Apps → UltraHabit → Notifications.</p>`;
+      }
+    });
+  }
+}
+
+function renderRank() {
+  const rows = leaderboard(state.rankPeriod);
+  const top = rows.slice(0, 3);
+  const rest = rows.slice(3);
+  const me = state.user.username;
+
+  const seg = [
+    ['week', 'This week'],
+    ['month', 'Month'],
+    ['all', 'All time'],
+  ]
+    .map(
+      ([id, label]) =>
+        `<button type="button" data-act="period" data-period="${id}" aria-pressed="${state.rankPeriod === id}">${label}</button>`
+    )
+    .join('');
+
+  const slot = (r, place) => {
+    if (!r) return '<div></div>';
+    const heights = { 1: 116, 2: 84, 3: 64 };
+    return `<div class="podium-slot ${place === 1 ? 'first' : ''}">
+      ${avatar(r.username, photoOf(r.username))}
+      <span class="name">@${esc(r.username)}${r.username === me ? ' (you)' : ''}</span>
+      <div class="podium-block ${place === 1 ? '' : 'glass'}" style="height:${heights[place]}px">
+        <span class="place">${place}</span>
+        <span class="sub">${nf(r.points)} pts${place === 1 ? `<br>${r.done} tasks done` : ''}</span>
+      </div>
+    </div>`;
+  };
+
+  $view.innerHTML = `
+    ${topbar('Rank')}
+    <section class="greet"><h2 class="hello">Who showed up</h2><p class="caps">Discipline rank</p></section>
+    <div class="seg" data-pill="period" role="group" aria-label="Period">${seg}</div>
+    ${
+      !state.board
+        ? `<p class="loading">Loading rank…</p>`
+        : `<div class="podium">${slot(top[1], 2)}${slot(top[0], 1)}${slot(top[2], 3)}</div>
+           ${
+             rest.length
+               ? `<ol class="rank-list">${rest
+                   .map(
+                     (r) => `<li class="rank-row glass ${r.username === me ? 'me' : ''}" data-key="rank-${esc(r.username)}">
+                  <span class="pos">${r.rank}</span>
+                  <span class="who"><b>@${esc(r.username)}${r.username === me ? ' (you)' : ''}</b><span>${r.done} tasks done · ${r.streak}-day streak</span></span>
+                  <span class="score">${nf(r.points)}</span>
+                </li>`
+                   )
+                   .join('')}</ol>`
+               : ''
+           }`
+    }
+    <p class="footnote">${icon.lock}<span>Ranked by points: the more tasks you finish, the higher you go. Others see your photo, points and counts, never task names. <a href="#points">How points work</a></span></p>
+  `;
+}
+
+function renderPoints() {
+  const r = RULES;
+  const oneTask = Math.round(1 * r.perTask * r.fullListMultiplier);
+  const sevenOfEight = Math.round(7 * r.perTask * r.fullListMultiplier);
+  $view.innerHTML = `
+    <header class="page-head">
+      <a class="back" href="#profile">${icon.back}Profile</a>
+      <h1>How points work</h1>
+      <p class="lede">More tasks finished means more points. One easy task a day can't top the board.</p>
+    </header>
+    <ul class="rules">
+      <li class="rule glass"><span>Each task finished on its day</span><b>+${r.perTask}</b></li>
+      <li class="rule glass"><span>Finish ${Math.round(r.fullListRatio * 100)}% of your list: the day's task points grow by half</span><b>×${r.fullListMultiplier}</b></li>
+      <li class="rule glass"><span>Streak bonus: +${r.streakStep} for each day in your streak (up to +${r.streakCap} a day). Days with ${r.streakMinDone}+ tasks done keep it going</span><b>+${r.streakStep}</b></li>
+      <li class="rule glass"><span>Each task that slips into Past</span><b class="neg">−${r.missedPenalty}</b></li>
+      <li class="rule note"><span>Up to ${r.dailyCap} tasks a day count, so nobody can farm points with junk tasks. Tasks can only be deleted in the first 15 minutes.</span></li>
+    </ul>
+    <section class="panel glass" aria-label="Example">
+      <div class="panel-head"><h2>Same day, two people</h2></div>
+      <div class="compare" style="margin-top:14px">
+        <div class="compare-row"><span>Adds 1 task, finishes it</span><b>${oneTask} pts</b></div>
+        <div class="bar thick"><div class="bar-fill grey" style="width:${Math.round((oneTask / sevenOfEight) * 84)}%"></div></div>
+      </div>
+      <div class="compare" style="margin-top:14px">
+        <div class="compare-row"><span>Adds 8 tasks, finishes 7</span><b class="win">${sevenOfEight} pts</b></div>
+        <div class="bar thick"><div class="bar-fill" style="width:84%"></div></div>
+      </div>
+    </section>
+  `;
+}
+
+const errorBox = () => (state.authError ? `<p class="error" role="alert">${esc(state.authError)}</p>` : '');
+
+function renderSignIn() {
+  $view.innerHTML = `
+    <section class="auth">
+      <img class="logo" src="icons/icon-512.png" alt="UltraHabit logo">
+      <h1>Welcome back</h1>
+      <p class="lede">Sign in to see today's list, your habits and your rank.</p>
+      <form class="auth-form glass" data-form="signin" novalidate>
+        ${errorBox()}
+        <div class="field">
+          <label for="user">Username</label>
+          <input id="user" name="username" class="input" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your_name" required>
+        </div>
+        <div class="field">
+          <label for="pass">Password</label>
+          <input id="pass" name="password" type="password" class="input" autocomplete="current-password" placeholder="••••••••" required>
+        </div>
+        <button class="btn primary block" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Signing in…' : 'Sign in'}</button>
+      </form>
+      <p class="switch">New to UltraHabit? <a href="#signup">Create an account</a></p>
+      ${getAppHint()}
+      <p class="fine">Your tasks are private. Only your points appear on the shared rank board.</p>
+    </section>
+  `;
+}
+
+function renderSignUp() {
+  const photo = safePhoto(state.pendingPhoto);
+  $view.innerHTML = `
+    <section class="auth">
+      <a class="back" href="#signin">${icon.back}Sign in</a>
+      <h1>Create your account</h1>
+      <p class="lede">Pick a username your friends will see on the rank board.</p>
+      <form class="auth-form glass" data-form="signup" novalidate>
+        ${errorBox()}
+        <div class="photo-field">
+          <label class="photo-pick big" for="signup-photo">
+            ${photo ? `<img class="avatar me" src="${esc(photo)}" alt="">` : `<span class="avatar me empty" aria-hidden="true">${icon.camera}</span>`}
+            <span class="photo-badge" aria-hidden="true">${icon.plusSm}</span>
+          </label>
+          <div>
+            <label class="photo-label" for="signup-photo">${photo ? 'Change photo' : 'Add a profile photo'}</label>
+            <small>Optional. You can change it later.</small>
+          </div>
+          <input id="signup-photo" class="sr-only" type="file" accept="image/*" data-act="photo-pending">
+        </div>
+        <div class="field">
+          <label for="user">Username</label>
+          <input id="user" name="username" class="input" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your_name" required>
+          <small>3–20 characters: lowercase letters, numbers or _</small>
+        </div>
+        <div class="field">
+          <label for="pass">Password</label>
+          <input id="pass" name="password" type="password" class="input" autocomplete="new-password" placeholder="At least 6 characters" required>
+        </div>
+        <div class="field">
+          <label for="pass2">Confirm password</label>
+          <input id="pass2" name="password2" type="password" class="input" autocomplete="new-password" placeholder="Type it again" required>
+        </div>
+        <button class="btn primary block" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Creating account…' : 'Create account'}</button>
+      </form>
+      <p class="switch">Already have an account? <a href="#signin">Sign in</a></p>
+      <p class="fine">Your tasks and habits are private. Others see your username, photo and points.</p>
+    </section>
+  `;
+}
+
+// What the Android home-screen widget shows.
+function syncWidget() {
+  if (!state.user) {
+    syncReminders({ signedIn: false });
+    return updateWidget({ signedIn: false });
+  }
+  syncReminders({
+    signedIn: true,
+    today: state.today,
+    tomorrow: D.addDays(state.today, 1),
+    tasks: state.tasks,
+    settings: getSettings(),
+  });
+  const today = sections().today;
+  const me = mySummary();
+  updateWidget({
+    signedIn: true,
+    date: state.today,
+    done: today.filter((t) => t.done).length,
+    total: today.length,
+    points: me.todayPoints,
+    streak: me.streak,
+    habitsDone: state.habits.filter((h) => habitValue(h.id, state.today) >= (h.target || 1)).length,
+    habitsTotal: state.habits.length,
+    tasks: today.filter((t) => !t.done).slice(0, 4).map((t) => t.title),
+    username: state.user.username,
+    habits: state.habits.slice(0, 5).map((h) => ({
+      name: h.name,
+      value: habitValue(h.id, state.today),
+      target: h.target || 1,
+      unit: h.unit || '',
+    })),
+    upcoming: sections().future.slice(0, 8).map((t) => ({ title: t.title, date: t.due_date })),
+    rank: widgetRank(),
+    graph: widgetGraph(),
+  });
+}
+
+// Last 14 days of points for the Consistency widget (you + the top member).
+function widgetGraph() {
+  const { mine, live, top, theirs } = graphSeries(14);
+  return {
+    mine: mine.map((x) => x.points),
+    live,
+    top: theirs ? theirs.map((x) => x.points) : null,
+    topName: top ? top.username : '',
+    active: activeDays(mine),
+    avg: Math.round(mine.reduce((t, x) => t + x.points, 0) / 14),
+  };
+}
+
+// Your place this week and the top 3, once the rank board has loaded.
+function widgetRank() {
+  const rows = leaderboard('week');
+  if (!rows.length) return null;
+  const me = rows.find((r) => r.username === state.user.username);
+  return {
+    me: me ? me.rank : rows.length,
+    of: rows.length,
+    points: me ? me.points : 0,
+    top: rows.slice(0, 3).map((r) => ({ username: r.username, points: r.points })),
+  };
+}
+
+// Every redraw goes through here so the motion layer can animate the change.
+// Screens are drawn into a draft, then morphed into the real page so that
+// elements which stay keep their state and animate smoothly (no flashing).
+function render() {
+  const page = $view;
+  const draft = document.createElement('main');
+  $view = draft;
+  try {
+    drawScreen();
+  } finally {
+    $view = page;
+  }
+  motion.update(page, draft, state.user ? route() : location.hash === '#signup' ? 'signup' : 'signin');
+}
+
+function drawScreen() {
+  try {
+    syncWidget();
+  } catch {
+    /* the widget must never break the app */
+  }
+  if (!state.user) {
+    $nav.hidden = true;
+    morph($upnext, '');
+    location.hash === '#signup' ? renderSignUp() : renderSignIn();
+    return;
+  }
+  const r = route();
+  $nav.hidden = false;
+  renderNav(r);
+  renderUpNext(r);
+  ({
+    today: renderToday,
+    past: renderPast,
+    future: renderFuture,
+    habits: renderHabits,
+    profile: renderProfile,
+    rank: renderRank,
+    points: renderPoints,
+    settings: renderSettings,
+  })[r]();
+}
+
+// ───────────────────────── actions ─────────────────────────
+
+async function loadMine() {
+  const [tasks, habits, habitLogs] = await Promise.all([
+    state.store.listTasks(),
+    state.store.listHabits(),
+    state.store.listHabitLogs(D.addDays(state.today, -34)),
+  ]);
+  state.tasks = tasks;
+  state.habits = habits;
+  state.habitLogs = habitLogs;
+}
+
+async function addHabit(name, target, unit) {
+  const habit = await state.store.addHabit({ name, target, unit: unit || null });
+  state.habits.push(habit);
+}
+
+async function logHabit(id, value) {
+  const log = await state.store.setHabitLog(id, state.today, Math.max(0, value));
+  state.habitLogs = state.habitLogs.filter((l) => !(l.habit_id === id && l.d === log.d)).concat(log);
+}
+
+function replaceTask(updated) {
+  state.tasks = state.tasks.map((t) => (t.id === updated.id ? updated : t));
+}
+
+async function run(fn) {
+  try {
+    await fn();
+  } catch (err) {
+    toast(err.message || 'Something went wrong.', true);
+  }
+  render();
+}
+
+const actions = {
+  toggle: (el) =>
+    run(async () => {
+      const task = state.tasks.find((t) => t.id === el.dataset.id);
+      let patch = { done: el.checked };
+      if (el.checked && task.due_date > state.today) {
+        // Finished a Future task early: it moves to today and counts today.
+        patch = { done: true, due_date: state.today, moved_from: task.due_date };
+      } else if (!el.checked && task.moved_from && task.moved_from > task.due_date) {
+        // Un-ticked an early finish: send it back to its planned day.
+        patch = { done: false, due_date: task.moved_from, moved_from: null };
+      }
+      motion.mark(`task-${task.id}`, el.checked ? 'just-done' : 'just-undone');
+      replaceTask(await state.store.updateTask(task.id, patch));
+      if (patch.moved_from) toast('Finished early. It counts for today.');
+      const today = sections().today;
+      if (el.checked && today.length > 1 && today.every((x) => x.done)) {
+        motion.mark('progress-today', 'celebrate');
+        toast('Everything done today. Great work!');
+      }
+    }),
+
+  delete: (el) =>
+    run(async () => {
+      await state.store.deleteTask(el.dataset.id);
+      await motion.leave(el.closest('[data-key]'));
+      state.tasks = state.tasks.filter((t) => t.id !== el.dataset.id);
+    }),
+
+  move: (el) =>
+    run(async () => {
+      const task = state.tasks.find((t) => t.id === el.dataset.id);
+      await motion.leave(el.closest('[data-key]'));
+      replaceTask(await state.store.updateTask(task.id, { due_date: state.today, moved_from: task.due_date }));
+      toast('Moved to today.');
+    }),
+
+  drop: (el) =>
+    run(async () => {
+      await motion.leave(el.closest('[data-key]'));
+      replaceTask(await state.store.updateTask(el.dataset.id, { dropped: true }));
+      toast('Let go.');
+    }),
+
+  'habit-step': (el) =>
+    run(async () => {
+      const id = el.dataset.id;
+      motion.mark(`habit-${id}`, Number(el.dataset.delta) > 0 ? 'bump-up' : 'bump-down');
+      await logHabit(id, habitValue(id, state.today) + Number(el.dataset.delta));
+    }),
+
+  'habit-toggle': (el) =>
+    run(async () => {
+      const id = el.dataset.id;
+      const h = state.habits.find((x) => x.id === id);
+      const nowDone = habitValue(id, state.today) < h.target;
+      motion.mark(`habit-${id}`, nowDone ? 'just-done' : 'just-undone');
+      await logHabit(id, nowDone ? h.target : 0);
+    }),
+
+  'habit-remove': (el) => {
+    const h = state.habits.find((x) => x.id === el.dataset.id);
+    if (!h || !confirm(`Remove "${h.name}" from your habits?`)) return;
+    run(async () => {
+      await motion.leave(el.closest('[data-key]'));
+      await state.store.archiveHabit(h.id);
+      state.habits = state.habits.filter((x) => x.id !== h.id);
+    });
+  },
+
+  'habit-preset': (el) =>
+    run(async () => {
+      await addHabit(el.dataset.name, Number(el.dataset.target), el.dataset.unit);
+    }),
+
+  period: (el) => {
+    state.rankPeriod = el.dataset.period;
+    render();
+  },
+
+  // A new key for each range makes the graph a fresh element, so it draws itself in again.
+  'chart-range': (el) => {
+    state.chartRange = el.dataset.range;
+    render();
+  },
+
+  'focus-add': () => {
+    const input = document.getElementById('newtask');
+    input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    input?.focus({ preventScroll: true });
+  },
+
+  'finish-next': (el) =>
+    run(async () => {
+      const task = state.tasks.find((t) => t.id === el.dataset.id);
+      if (!task) return;
+      replaceTask(await state.store.updateTask(task.id, { done: true }));
+      const left = sections().today.filter((t) => !t.done).length;
+      toast(left ? `Done. ${left} to go.` : 'Everything done today. Great work!');
+    }),
+
+  'skip-next': () => {
+    state.upNextIndex = (state.upNextIndex || 0) + 1;
+    render();
+  },
+
+  'check-update': async (el) => {
+    el.disabled = true;
+    el.textContent = 'Checking…';
+    const result = await updater.checkForUpdates();
+    el.disabled = false;
+    el.textContent = 'Check for updates';
+    showUpdateResult(result, true);
+  },
+
+  'quote-freq': (el) => {
+    saveSettings({ quotes: el.dataset.value });
+    render();
+  },
+
+  'test-notify': async (el) => {
+    const ok = await sendTestNotification(el.dataset.kind).catch(() => false);
+    toast(ok ? 'Sending in 3 seconds…' : 'Allow notifications for UltraHabit in Android settings first.', !ok);
+  },
+
+  signout: () =>
+    run(async () => {
+      await state.store.signOut();
+      state.user = null;
+      state.tasks = [];
+      state.habits = [];
+      state.habitLogs = [];
+      state.board = null;
+      state.authError = '';
+      location.hash = '#signin';
+    }),
+};
+
+// Photo chosen on the Create account page: kept until the account exists.
+async function onPendingPhoto(input) {
+  try {
+    state.pendingPhoto = await resizePhoto(input.files[0]);
+    state.authError = '';
+  } catch (err) {
+    state.authError = err.message;
+  }
+  const keep = readAuthFields();
+  render();
+  restoreAuthFields(keep);
+}
+
+// Photo changed on the Profile page.
+async function onPhotoChange(input) {
+  const file = input.files[0];
+  if (!file) return;
+  await run(async () => {
+    const dataUrl = await resizePhoto(file);
+    toast('Uploading photo…');
+    const url = await state.store.setAvatar(dataUrl);
+    state.user = { ...state.user, avatar_url: url };
+    if (state.board) {
+      state.board.profiles = state.board.profiles.map((p) =>
+        p.username === state.user.username ? { ...p, avatar_url: url } : p
+      );
+    }
+    toast('Profile photo updated.');
+  });
+}
+
+function readAuthFields() {
+  return ['user', 'pass', 'pass2'].map((id) => [id, document.getElementById(id)?.value || '']);
+}
+function restoreAuthFields(values) {
+  for (const [id, v] of values) {
+    const el = document.getElementById(id);
+    if (el) el.value = v;
+  }
+}
+
+async function finishAuth(work, username) {
+  const keep = readAuthFields();
+  state.authError = '';
+  state.busy = true;
+  render();
+  restoreAuthFields(keep);
+  try {
+    state.user = await work();
+    await loadMine();
+    state.busy = false;
+    location.hash = '#today';
+    render();
+    return;
+  } catch (err) {
+    state.authError = err.message;
+  }
+  state.busy = false;
+  render();
+  restoreAuthFields(keep.map(([id, v]) => [id, id === 'user' ? username : v]));
+}
+
+function authFail(message) {
+  const keep = readAuthFields();
+  state.authError = message;
+  render();
+  restoreAuthFields(keep);
+}
+
+const forms = {
+  async signin(form) {
+    const username = form.username.value.trim().toLowerCase();
+    const password = form.password.value;
+    if (!username || !password) return authFail('Enter your username and password.');
+    await finishAuth(() => state.store.signIn(username, password), username);
+  },
+
+  async signup(form) {
+    const username = form.username.value.trim().toLowerCase();
+    const password = form.password.value;
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+      return authFail('Username must be 3–20 characters: lowercase letters, numbers or _.');
+    }
+    if (password.length < 6) return authFail('Password must be at least 6 characters.');
+    if (password !== form.password2.value) return authFail("The two passwords don't match.");
+
+    await finishAuth(async () => {
+      let user = await state.store.signUp(username, password);
+      if (state.pendingPhoto) {
+        try {
+          user = { ...user, avatar_url: await state.store.setAvatar(state.pendingPhoto) };
+        } catch {
+          toast("Account created, but the photo didn't upload. Add it again from Profile.", true);
+        }
+      }
+      state.pendingPhoto = null;
+      return user;
+    }, username);
+  },
+
+  async 'add-today'(form) {
+    const title = form.title.value.trim();
+    if (!title) return;
+    await run(async () => state.tasks.push(await state.store.addTask(title, state.today)));
+    document.getElementById('newtask')?.focus();
+  },
+
+  async 'add-habit'(form) {
+    const name = form.name.value.trim();
+    const target = Math.round(Number(form.target.value));
+    const unit = form.unit.value.trim();
+    if (!name) return;
+    if (!(target >= 1 && target <= 100)) {
+      toast('Daily goal should be between 1 and 100.', true);
+      return;
+    }
+    await run(async () => {
+      await addHabit(name, target, unit);
+      toast(`Added ${name}.`);
+    });
+  },
+
+  async 'add-future'(form) {
+    const title = form.title.value.trim();
+    const date = form.date.value;
+    if (!title || !date) return;
+    if (date <= state.today) {
+      toast('Pick a date after today. For today, add it on the Today tab.', true);
+      return;
+    }
+    await run(async () => {
+      state.tasks.push(await state.store.addTask(title, date));
+      toast(`Scheduled for ${D.longDate(date)}.`);
+    });
+    document.getElementById('ftask')?.focus();
+  },
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.dataset.act === 'toggle' || el.dataset.act === 'setting') return;
+  const fn = actions[el.dataset.act];
+  if (fn) {
+    e.preventDefault();
+    fn(el);
+  }
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-act="toggle"]')) actions.toggle(e.target);
+  if (e.target.matches('[data-act="setting"]')) {
+    saveSettings({ [e.target.dataset.key]: e.target.checked });
+    render();
+  }
+  if (e.target.matches('[data-act="photo-pending"]')) onPendingPhoto(e.target);
+  if (e.target.matches('[data-act="photo-change"]')) onPhotoChange(e.target);
+});
+
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest('[data-form]');
+  if (!form) return;
+  e.preventDefault();
+  forms[form.dataset.form]?.(form);
+});
+
+window.addEventListener('hashchange', async () => {
+  const r = route();
+  render();
+  window.scrollTo(0, 0);
+  if (state.user && (r === 'rank' || r === 'profile')) {
+    await loadBoard();
+    if (route() === r) render();
+  }
+});
+
+// Pick up a new day (and changes made on other devices) when the app comes back.
+async function refresh() {
+  if (!state.user) return;
+  const now = D.today();
+  const dayChanged = now !== state.today;
+  state.today = now;
+  try {
+    await loadMine();
+  } catch {
+    /* offline: keep what we have */
+  }
+  if (dayChanged || document.visibilityState === 'visible') render();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refresh();
+});
+setInterval(() => {
+  if (D.today() !== state.today) refresh();
+}, 60 * 1000);
+
+// ───────────────────────── online / offline ─────────────────────────
+
+function showConnection() {
+  const pending = state.store.pending?.() || 0;
+  const offline = navigator.onLine === false;
+  if (offline) {
+    $banner.textContent =
+      "You're offline. Everything still works and is saved on this device. It syncs when you're back online.";
+  } else if (pending) {
+    $banner.textContent = `Syncing ${pending} change${pending === 1 ? '' : 's'}…`;
+  }
+  $banner.hidden = !(offline || pending);
+}
+
+function watchConnection() {
+  state.store.onSync(({ refused }) => {
+    showConnection();
+    if (refused) {
+      toast("Some offline changes weren't allowed and were undone.", true);
+      refresh();
+    }
+  });
+  window.addEventListener('offline', showConnection);
+  window.addEventListener('online', async () => {
+    showConnection();
+    await state.store.flush();
+    await refresh();
+    if (state.user && ['rank', 'profile'].includes(route())) {
+      await loadBoard().catch(() => {});
+      render();
+    }
+  });
+  showConnection();
+}
+
+// ───────────────────────── start ─────────────────────────
+
+// ───────────────────────── app updates ─────────────────────────
+
+// What to tell the user after a check. `manual` = they tapped "Check for updates".
+function showUpdateResult(result, manual = false) {
+  if (result.kind === 'apk') return showUpdateSheet(result.apk);
+  if (result.kind === 'web') {
+    const key = `dayline-web-${result.web.version}`;
+    let seen = false;
+    try {
+      seen = localStorage.getItem(key) === '1';
+      localStorage.setItem(key, '1');
+    } catch {}
+    if (manual || !seen) {
+      toast(
+        result.ready
+          ? 'An update was downloaded. It will be used next time you open UltraHabit.'
+          : "An update is out, but it couldn't download. Try again later.",
+        !result.ready
+      );
+    }
+    return;
+  }
+  if (!manual) return;
+  toast(result.kind === 'offline' ? "Couldn't check. Are you online?" : "You're on the latest version.", result.kind === 'offline');
+}
+
+// "Update available" card for a new APK.
+function showUpdateSheet(apk) {
+  document.getElementById('update-sheet')?.remove();
+  const sheet = document.createElement('div');
+  sheet.id = 'update-sheet';
+  sheet.className = 'sheet-backdrop';
+  sheet.innerHTML = `
+    <div class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="update-title">
+      <img src="icons/icon-192.png" alt="" width="56" height="56" class="sheet-logo">
+      <h2 id="update-title">Update available</h2>
+      <p class="sheet-version">UltraHabit ${esc(apk.version || '')}</p>
+      ${apk.notes ? `<p class="sheet-notes">${esc(apk.notes)}</p>` : ''}
+      <div class="sheet-bar" hidden><i></i></div>
+      <p class="sheet-status" aria-live="polite"></p>
+      <div class="sheet-actions">
+        <button class="btn primary block" data-update="now">Update now</button>
+        <button class="btn secondary block" data-update="later">Later</button>
+      </div>
+      <p class="sheet-foot">Your tasks, habits and points stay as they are.</p>
+    </div>`;
+  document.body.appendChild(sheet);
+  const status = sheet.querySelector('.sheet-status');
+  const bar = sheet.querySelector('.sheet-bar');
+  const now = sheet.querySelector('[data-update="now"]');
+  const close = () => {
+    sheet.classList.add('closing');
+    setTimeout(() => sheet.remove(), 280);
+  };
+  sheet.querySelector('[data-update="later"]').addEventListener('click', close);
+  sheet.addEventListener('click', (e) => e.target === sheet && close());
+  now.addEventListener('click', async () => {
+    now.disabled = true;
+    now.textContent = 'Downloading…';
+    status.textContent = '';
+    bar.hidden = false;
+    try {
+      await updater.installApk(apk, (pct) => {
+        bar.firstElementChild.style.width = pct + '%';
+        now.textContent = `Downloading ${pct}%`;
+      });
+      now.textContent = 'Tap Install on the next screen';
+      status.textContent = 'Android will ask "Do you want to update this app?". Tap Install.';
+    } catch (err) {
+      now.disabled = false;
+      now.textContent = 'Update now';
+      bar.hidden = true;
+      status.textContent =
+        err?.code === 'NEEDS_PERMISSION'
+          ? 'Turn on "Allow from this source" for UltraHabit on the screen that opened, come back, then tap Update now again.'
+          : err?.message || 'Download failed. Try again.';
+    }
+  });
+}
+
+async function startUpdates() {
+  if (!updater.updatesAvailable()) return;
+  const v = await updater.installedVersion();
+  state.versionLabel = `${v.native || ''}${v.web !== v.native ? ` · screens ${v.web}` : ''}`;
+  setTimeout(async () => showUpdateResult(await updater.checkForUpdates()), 2500);
+}
+
+// ───────────────────────── loading screen ─────────────────────────
+
+const splashShownAt = Date.now();
+(function fillSplashQuote() {
+  const box = document.getElementById('splash-quote');
+  if (!box) return;
+  const q = randomQuote();
+  box.querySelector('blockquote').textContent = `“${q.text}”`;
+  box.querySelector('figcaption').textContent = `— ${q.author}`;
+  box.hidden = false;
+})();
+
+// Fades the loading screen out, after at least a moment so it doesn't just flash.
+function hideSplash() {
+  const el = document.getElementById('splash');
+  if (!el || el.classList.contains('done')) return;
+  const wait = Math.max(0, 1400 - (Date.now() - splashShownAt));
+  setTimeout(() => {
+    el.classList.add('done');
+    setTimeout(() => el.remove(), 600);
+  }, wait);
+}
+
+// ───────────────────────── streak intro ─────────────────────────
+
+// After the app opens: a big flame, your streak counting up and the week lighting up,
+// then it pops away into the app. Tap to skip. Only when you have a streak.
+function showStreakIntro() {
+  const streak = state.user ? mySummary().streak : 0;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!streak || reduced) return false;
+
+  const days = new Map(scoreDays(countsFromTasks(state.tasks), state.today).map((x) => [x.d, x]));
+  const week = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = D.addDays(state.today, -i);
+    const ok = (days.get(d)?.done || 0) >= RULES.streakMinDone;
+    week.push(`<li class="${ok ? 'on' : i === 0 ? 'now' : 'off'}" style="--k:${6 - i}"><span>${esc(D.weekdayShort(d).charAt(0))}</span><i>${ok ? icon.flame : ''}</i></li>`);
+  }
+  const need = Math.max(0, RULES.streakMinDone - (days.get(state.today)?.done || 0));
+  const line = need ? `Finish ${need} more today to keep it alive` : 'Today already counts. Keep going';
+
+  const el = document.createElement('div');
+  el.className = 'streak-intro';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-label', `${streak}-day streak`);
+  el.innerHTML = `
+    <div class="intro-inner">
+      <div class="intro-flame" aria-hidden="true">
+        <span class="intro-glow"></span>
+        <svg viewBox="0 0 24 24"><defs><linearGradient id="fl-intro" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f97316"/><stop offset="0.55" stop-color="#f5b97a"/><stop offset="1" stop-color="#fde68a"/></linearGradient></defs>
+          <path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-2 0-4-2-6-1 4-4 6-4 11 0 4 3 8 7 8z" fill="url(#fl-intro)"/>
+          <path class="flame-inner" d="M12 21c2 0 3.5-1.5 3.5-3.6 0-2-1.4-3-2-4.6-.6 1-1.2 1.5-2.2 1.5 0-1 0-2-1-3-.6 2-2 3-2 5.6 0 2.4 1.7 4.1 3.7 4.1z" fill="#fff7d6"/>
+        </svg>
+      </div>
+      <p class="intro-num"><b class="streak-num" style="--to:${streak}">${streak}</b></p>
+      <p class="intro-label">day${streak === 1 ? '' : 's'} in a row</p>
+      <ol class="streak-week intro-week" aria-hidden="true">${week.join('')}</ol>
+      <p class="intro-note">${esc(line)}</p>
+    </div>
+    <p class="intro-skip">Tap to continue</p>`;
+  document.body.appendChild(el);
+
+  let gone = false;
+  const pop = () => {
+    if (gone) return;
+    gone = true;
+    el.classList.add('pop');
+    // the app underneath grows into place as the intro pops away
+    document.querySelector('.app')?.animate(
+      [{ transform: 'scale(0.94)', opacity: 0.4 }, { transform: 'none', opacity: 1 }],
+      { duration: 520, easing: 'cubic-bezier(0.2, 0.9, 0.2, 1)' }
+    );
+    setTimeout(() => el.remove(), 560);
+  };
+  el.addEventListener('click', pop);
+  setTimeout(pop, 2600);
+  return true;
+}
+
+async function start() {
+  updater.markReady(); // this version of the screens loaded fine
+  try {
+    state.store = await createStore();
+  } catch (err) {
+    $view.innerHTML = `<p class="empty">Couldn't load the app: ${esc(err.message)}</p>`;
+    hideSplash();
+    return;
+  }
+
+  if (state.store.mode === 'demo') {
+    $banner.hidden = false;
+    $banner.textContent =
+      'Demo mode: accounts and tasks are saved in this browser only. Add your Supabase keys in js/config.js to go online.';
+  } else {
+    watchConnection();
+  }
+
+  try {
+    state.user = await state.store.currentUser();
+    if (state.user) await loadMine();
+  } catch (err) {
+    state.user = null;
+    toast(err.message, true);
+  }
+  render();
+  if (showStreakIntro()) {
+    // the intro covers the screen now, so the loading screen can go straight away
+    document.getElementById('splash')?.remove();
+  } else {
+    hideSplash();
+  }
+  startUpdates();
+  if (state.user) {
+    // Also feeds the Rank widget, so load it whatever screen is open.
+    await loadBoard();
+    render();
+  }
+}
+
+start();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

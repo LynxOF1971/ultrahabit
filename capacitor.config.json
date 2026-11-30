@@ -1,0 +1,18 @@
+{
+  "appId": "app.dayline.tasks",
+  "appName": "UltraHabit",
+  "webDir": "www",
+  "backgroundColor": "#050807",
+  "android": {
+    "backgroundColor": "#050807"
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "statsUrl": "",
+      "appReadyTimeout": 15000,
+      "resetWhenUpdate": true,
+      "autoDeleteFailed": true
+    }
+  }
+}

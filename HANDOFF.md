@@ -1,0 +1,84 @@
+# UltraHabit (formerly Dayline): where things stand
+
+The app was renamed UltraHabit in 1.18.0. Only what people see changed: the package id `app.dayline.tasks`, storage keys, the login email domain and code names still say dayline, so updates and existing accounts keep working.
+
+Notes for continuing this project somewhere else, for example in another Claude account. Hand this file to the next assistant first.
+
+## The idea
+
+A daily to-do app with three sections:
+
+- **Past**: tasks not finished on their day. Move one back to today, or let it go.
+- **Today**: starts empty every day.
+- **Future**: tasks with a date. They appear in Today on that date. They can also be finished early, which moves them to Today and counts them today.
+
+Also in the app:
+
+- **Habits**: daily goals like water (8 glasses), gym, study (2 hours) and sleep (7 hours), each with a 7-day view and a streak. Habits are private and don't affect points.
+- **Accounts**: username and password, with separate Sign in and Create account pages and an optional profile photo.
+- **Profile**: points this week, streak, how often tasks are finished on time, a 5-week activity grid and the list of members.
+- **Discipline rank**: everyone is ranked by points. Other people only see your username, photo, points and counts, never task names.
+
+## Point rules (`www/js/scoring.js`)
+
+| Rule | Points |
+|---|---|
+| Each task finished on its day | +10 |
+| Finish 80% or more of the day's list | that day's task points × 1.5 |
+| Streak bonus on days with 3+ tasks done | +2 per day of streak, up to +30 a day |
+| Each task that slips into Past | −5 |
+| Most tasks that count per day | 15 |
+
+Tasks can only be deleted in the first 15 minutes after adding them, or while still in Future. The database enforces the same rules (`supabase/schema.sql`).
+
+## Look
+
+Premium lime-on-black glass (1.10.0). Accent lime `#B8F35A`, deep teal `#0E3B3A` for selected chips, near-black background. Headings in Lexend (heavy, tight), body in Inter. Frosted top bar with rounded bottom corners and round buttons (bell → Settings, avatar with lime ring → Profile); big greeting + uppercase date; gradient hero card on Today with progress and a lime pill button; Quick access tiles; floating "Up next" bar (finish the next task in one tap, skip to another); floating pill bottom bar where only the active tab shows its label. Past is amber, Future is teal. The logo is in `design-concept/logo/`.
+
+## What's built
+
+| Part | State |
+|---|---|
+| Web app (`www/`) | Done. Tested in the browser in demo mode. |
+| Demo mode | Works when Supabase keys are empty. Data stays on that one device only. |
+| Online mode (Supabase) | **Live.** Project `dayline` (https://isxpsbqulrbgrfejxrll.supabase.co), keys in `www/js/config.js`, schema run, "Confirm email" off. Tested in the browser: sign-up, tasks, habits, rank and photo upload. |
+| Offline + online at once (`www/js/store-offline.js`) | Every change is saved on the device first and synced to Supabase when back online. Tested with a stand-in server (`offline-test`); not yet tried by turning off Wi-Fi on a real phone. |
+| Android app (`android/`, Capacitor 8.6.0) | **Built** (`Dayline.apk`, signed with the shared key, online build). Not yet installed on a real phone. |
+| Publish workflow (`.github/workflows/publish.yml`) | Written. **Never run.** On push to `main` it should publish `www/` to GitHub Pages and attach `Dayline.apk` to a GitHub Release. |
+| Android home-screen widgets (7) | **Redesigned** in 1.17.0: each widget paints a glowing glass tile (`Art.java`) at its real size and shows it as a picture. Dark squircle lit from the bottom edge in one colour, thin bright rim, huge thin numbers. Today (lime, 3/5 + next tasks), Progress (gauge with ticks), Habits (blue capsules), Coming up (teal), Rank (orange ruler + needle), Quote (green, typewriter), Consistency (neon line + dots). Browser mock-up of the same drawing: `design-concept/widgets-mockup.html`. Compiles and passes lint; not yet seen on a phone. |
+| Android pop-up reminders (`www/js/notify.js`, @capacitor/local-notifications 8.3.1) | **Built.** 07:00 invite to write today's tasks; every hour 08:00–22:00 one pending task pops up, in shuffled turns; 23:01 red-tinted alert "N tasks remaining · 59 min to go". Planned on the phone for today and tomorrow and re-planned when tasks change. Schedule logic tested; not yet seen on a real phone. |
+| Loading screen | **Built** (`#splash` in `www/index.html`): logo with spinning ring, a random quote, fades out after at least 1.4 s. Tested in the browser. |
+| Settings page (`#settings`, `www/js/settings.js`) | **Built.** Switches for all notifications, 7:00 plan, hourly task reminders, 23:01 alert; quote notifications Off / once (9:30) / 3 times (9:30, 14:30, 19:30); test buttons. Saved per device. Tested in the browser with a fake Android layer. |
+| Quotes | 46 quotes in `scripts/quotes.json`. Run `python3 scripts/make-quotes.py` after editing to update both `www/js/quotes.js` and the widget's `res/values/quotes.xml`. |
+| Animations (`www/js/morph.js`, `www/js/motion.js`, "Motion & liquid glass" in `style.css`) | **Built.** Screens are drawn into a draft and morphed into the page (`morph.js`), so elements that stay keep their state and CSS transitions play: no flashing. Switches slide, ticks and strike-throughs draw, progress bars grow, a glass pill glides under tabs. Past/Today/Future: header and tabs stay, the list slides in from the side; other screens cross-fade. Tasks glide when reordered (FLIP) and shrink away when removed. Springy press and a finger-following glass reflection on buttons. Off with reduced motion. Tested in the browser. |
+| In-app updates (`www/js/updater.js`, `AppUpdatePlugin.java`, `scripts/release.mjs`, see `UPDATES.md`) | **Built** in 1.9.0 (code 9). Screens updates: Capgo updater (manual mode, stats off) downloads `releases/web/<v>.zip` and uses it next launch, rolls back if broken. App updates: "Update available" sheet downloads `releases/apk/<code>.apk` and opens Android's installer. Both read `releases/latest.json` in Supabase storage. Decision logic and the prompt tested in the browser; never run on a real phone, nothing published yet. |
+| Consistency graph (`www/js/chart.js`, `ConsistencyWidget.java`) | **Built** in 1.12.0. Points per day as a glowing pink→blue→green→lime curve with a white end dot; grey dashed line = this week's top member (or #2 if you're top). Finished days up to yesterday are solid; today is a dotted "live" segment. Week / Month / Year switch (year = 52 weekly averages); the graph draws itself in again on every switch. On Profile only (Rank shows just the members), and as the "Dayline · Consistency" widget (drawn as a bitmap in Java). App graph checked in the browser; the widget hasn't been seen on a phone. |
+| Streak card (Profile) | **Built** in 1.14.0. Flickering flame, count rolling up from 0, last 7 days lighting up in turn (a day counts with 3+ tasks done), today pulsing until it counts. The top-bar streak flame flickers too. Checked in the browser. |
+| Streak intro (after opening) | **Built** in 1.16.0. When you have a streak, after the loading screen: big flickering flame, count-up, week lighting up, then it pops away (scale + fade) as the app grows into place. About 2.6 s; tap to skip; skipped with reduced motion or no streak. Checked in the browser. |
+| GitHub repo | **Not created.** Sign-in kept failing on the original Mac. |
+
+## Next steps
+
+1. Create a public GitHub repo (for example `dayline`) and push this folder, including the hidden `.github` folder.
+2. In the repo, go to **Settings → Pages → Source: GitHub Actions**. Then check that the first workflow run succeeds for both the website and the APK. The APK build is the least certain part.
+3. In `www/js/config.js`, replace `OWNER` in `ANDROID_APK_URL` with the GitHub username.
+4. Supabase is already set up. Delete the test account `test_pilot` in Supabase → Authentication → Users if it's still there.
+5. Install the APK on a phone and try it with Wi-Fi off and back on.
+
+## Ideas discussed but not built
+
+- **Dynamic Island / Live Activity on iPhone, and a live progress notification on Android.** These need native code. iPhone would need a native iOS app built in Xcode, plus an Apple Developer account to share it. iPhone users currently use the website, added to the Home Screen.
+- **Home-screen widget on iPhone.** Needs a native iOS app. (The Android widget is built: see below.)
+- **A private signing key for the APK.** The current key (`android/app/dayline-shared.keystore`) is in the repo so that updates install over earlier versions. `README.md` explains how to switch to a private key.
+
+## Design concept (`design-concept/`)
+
+These are the original design boards, made on a Claude design canvas: How tasks move, Sign in, Today, Past, Future, Profile, Rank, Widgets and How points work. They're kept for reference. They don't open as normal web pages, because they depend on that canvas. The real app in `www/` is what to build on. Habits and the separate Create account page exist only in the app, not in these boards.
+
+## Run it locally
+
+```bash
+npm run serve
+```
+
+Then open http://localhost:5173. Run this from inside this folder.

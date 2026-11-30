@@ -1,0 +1,22 @@
+{
+  "name": "dayline",
+  "version": "1.9.0",
+  "private": true,
+  "description": "Daily tasks with Past, Today and Future, habits, and a discipline rank.",
+  "scripts": {
+    "serve": "python3 -m http.server 5173 -d www",
+    "android:sync": "cap sync android",
+    "android:apk": "cap sync android && cd android && ./gradlew assembleRelease",
+    "release:web": "node scripts/release.mjs web",
+    "release:app": "node scripts/release.mjs app"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.0",
+    "@capacitor/core": "8.6.0",
+    "@capacitor/local-notifications": "8.3.1",
+    "@capgo/capacitor-updater": "8.54.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.0"
+  }
+}

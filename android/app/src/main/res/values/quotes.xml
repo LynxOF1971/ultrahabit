@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by scripts/make-quotes.py from scripts/quotes.json. Edit that file, not this one. -->
+<resources>
+    <string-array name="quote_text">
+        <item>Well begun is half done.</item>
+        <item>It does not matter how slowly you go as long as you do not stop.</item>
+        <item>The journey of a thousand miles begins with one step.</item>
+        <item>Waste no more time arguing what a good man should be. Be one.</item>
+        <item>While we are postponing, life speeds by.</item>
+        <item>It is not that we have a short time to live, but that we waste a lot of it.</item>
+        <item>First say to yourself what you would be; and then do what you have to do.</item>
+        <item>No man is free who is not master of himself.</item>
+        <item>Lost time is never found again.</item>
+        <item>Well done is better than well said.</item>
+        <item>Energy and persistence conquer all things.</item>
+        <item>Have you somewhat to do tomorrow? Do it today.</item>
+        <item>Our life is frittered away by detail. Simplify, simplify.</item>
+        <item>Knowing is not enough; we must apply. Willing is not enough; we must do.</item>
+        <item>The secret of getting ahead is getting started.</item>
+        <item>Do what you can, with what you have, where you are.</item>
+        <item>Genius is one percent inspiration and ninety-nine percent perspiration.</item>
+        <item>Patience and diligence, like faith, remove mountains.</item>
+        <item>Plans are nothing; planning is everything.</item>
+        <item>Act as if what you do makes a difference. It does.</item>
+        <item>Begin, be bold, and venture to be wise.</item>
+        <item>Rule your mind or it will rule you.</item>
+        <item>Dripping water hollows out stone, not through force but through persistence.</item>
+        <item>Drop by drop is the water pot filled.</item>
+        <item>He who has a why to live can bear almost any how.</item>
+        <item>Small deeds done are better than great deeds planned.</item>
+        <item>Discipline is the bridge between goals and accomplishment.</item>
+        <item>Either you run the day or the day runs you.</item>
+        <item>Motivation is what gets you started. Habit is what keeps you going.</item>
+        <item>Don\'t watch the clock; do what it does. Keep going.</item>
+        <item>You will never find time for anything. If you want time, you must make it.</item>
+        <item>The way to get started is to quit talking and begin doing.</item>
+        <item>Action is the foundational key to all success.</item>
+        <item>Perseverance is not a long race; it is many short races one after the other.</item>
+        <item>A goal without a plan is just a wish.</item>
+        <item>A year from now you may wish you had started today.</item>
+        <item>Fall seven times, stand up eight.</item>
+        <item>The best time to plant a tree was 20 years ago. The second best time is now.</item>
+        <item>Little by little, one travels far.</item>
+        <item>Done is better than perfect.</item>
+        <item>One task done beats ten tasks planned.</item>
+        <item>Write it down. Do it. Tick it.</item>
+        <item>Today is the only day you can finish anything.</item>
+        <item>Your streak is a promise to yourself. Keep it.</item>
+        <item>A small list finished beats a big list abandoned.</item>
+        <item>Future you is counting on what you do in the next hour.</item>
+    </string-array>
+    <string-array name="quote_author">
+        <item>Aristotle</item>
+        <item>Confucius</item>
+        <item>Lao Tzu</item>
+        <item>Marcus Aurelius</item>
+        <item>Seneca</item>
+        <item>Seneca</item>
+        <item>Epictetus</item>
+        <item>Epictetus</item>
+        <item>Benjamin Franklin</item>
+        <item>Benjamin Franklin</item>
+        <item>Benjamin Franklin</item>
+        <item>Benjamin Franklin</item>
+        <item>Henry David Thoreau</item>
+        <item>Goethe</item>
+        <item>Mark Twain</item>
+        <item>Theodore Roosevelt</item>
+        <item>Thomas Edison</item>
+        <item>William Penn</item>
+        <item>Dwight D. Eisenhower</item>
+        <item>William James</item>
+        <item>Horace</item>
+        <item>Horace</item>
+        <item>Ovid</item>
+        <item>Buddha</item>
+        <item>Friedrich Nietzsche</item>
+        <item>Peter Marshall</item>
+        <item>Jim Rohn</item>
+        <item>Jim Rohn</item>
+        <item>Jim Ryun</item>
+        <item>Sam Levenson</item>
+        <item>Charles Buxton</item>
+        <item>Walt Disney</item>
+        <item>Pablo Picasso</item>
+        <item>Walter Elliot</item>
+        <item>Antoine de Saint-Exupéry</item>
+        <item>Karen Lamb</item>
+        <item>Japanese proverb</item>
+        <item>Proverb</item>
+        <item>Proverb</item>
+        <item>Saying</item>
+        <item>UltraHabit</item>
+        <item>UltraHabit</item>
+        <item>UltraHabit</item>
+        <item>UltraHabit</item>
+        <item>UltraHabit</item>
+        <item>UltraHabit</item>
+    </string-array>
+</resources>

@@ -1,0 +1,297 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Widget lab</title>
+<style>
+  body { margin: 0; background: #050607; color: #ccc; font-family: system-ui; padding: 24px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  canvas { display: block; }
+  .wall { padding: 22px; border-radius: 28px; background: linear-gradient(160deg, #1b2330, #0b0f16 60%, #141a12); }
+</style></head>
+<body>
+<div class="wall"><div class="grid" id="grid"></div></div>
+<script>
+// Browser mock-up of the Android widget painter (same drawing steps as WidgetArt.java).
+const DP = 2;
+const FONT_THIN = '200', FONT_LIGHT = '300', FONT_MED = '500';
+const FAMILY = 'Roboto, "Helvetica Neue", system-ui, sans-serif';
+const MONO = '"Roboto Mono", ui-monospace, Menlo, monospace';
+
+function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+
+function art(wDp, hDp) {
+  const c = document.createElement('canvas');
+  c.width = wDp * DP; c.height = hDp * DP; c.style.width = wDp + 'px'; c.style.height = hDp + 'px';
+  const g = c.getContext('2d');
+  return { c, g, w: c.width, h: c.height, dp: DP };
+}
+
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+
+// Dark squircle with a coloured light rising from the bottom edge.
+function card(a, glow, strength = 1, opts = {}) {
+  const { g, w, h, dp } = a;
+  const r = Math.min(w, h) * 0.26;
+  a.r = r;
+  rr(g, 0, 0, w, h, r);
+  const base = g.createLinearGradient(0, 0, 0, h);
+  base.addColorStop(0, '#141716'); base.addColorStop(1, '#08090a');
+  g.fillStyle = base; g.fill();
+  g.save(); rr(g, 0, 0, w, h, r); g.clip();
+  // light from below
+  // light rising from below: a wide soft wash...
+  g.save(); g.translate(w / 2, h); g.scale(1, 0.62);
+  const rad = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.75);
+  rad.addColorStop(0, rgba(glow, 0.95 * strength));
+  rad.addColorStop(0.35, rgba(glow, 0.45 * strength));
+  rad.addColorStop(0.7, rgba(glow, 0.08 * strength));
+  rad.addColorStop(1, rgba(glow, 0));
+  g.fillStyle = rad; g.fillRect(-w, -h * 2, w * 2, h * 3); g.restore();
+  // ...and a bright strip right at the bottom edge
+  const band = g.createLinearGradient(0, h - 34 * dp, 0, h);
+  band.addColorStop(0, rgba(glow, 0)); band.addColorStop(0.55, rgba(glow, 0.55 * strength)); band.addColorStop(1, rgba('#ffffff', 0.55 * strength));
+  g.fillStyle = band; g.fillRect(0, h - 34 * dp, w, 34 * dp);
+  if (opts.blob) { // soft light blob (quote card)
+    const b = g.createRadialGradient(w * 0.75, h * 0.18, 0, w * 0.75, h * 0.18, w * 0.45);
+    b.addColorStop(0, rgba(opts.blob, 0.35)); b.addColorStop(1, rgba(opts.blob, 0));
+    g.fillStyle = b; g.fillRect(0, 0, w, h);
+  }
+  g.restore();
+  // thin rim: light on top, glow colour at the bottom
+  rr(g, 0.6 * dp, 0.6 * dp, w - 1.2 * dp, h - 1.2 * dp, r - 0.6 * dp);
+  const rim = g.createLinearGradient(0, 0, 0, h);
+  rim.addColorStop(0, 'rgba(255,255,255,0.22)'); rim.addColorStop(0.5, 'rgba(255,255,255,0.05)'); rim.addColorStop(1, rgba(glow, 0.9 * strength));
+  g.strokeStyle = rim; g.lineWidth = 1.2 * dp; g.stroke();
+}
+
+function text(a, s, x, y, size, color, weight = FONT_LIGHT, align = 'left', family = FAMILY, maxW = 0) {
+  const { g, dp } = a;
+  g.font = `${weight} ${size * dp}px ${family}`; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic';
+  if (maxW) s = ellipsize(g, s, maxW);
+  g.fillText(s, x, y);
+  return g.measureText(s).width;
+}
+function ellipsize(g, s, maxW) { if (g.measureText(s).width <= maxW) return s; while (s.length > 1 && g.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; }
+
+function pill(a, s, xRight, yTop, size, fg, bg) {
+  const { g, dp } = a;
+  g.font = `${FONT_MED} ${size * dp}px ${FAMILY}`;
+  const tw = g.measureText(s).width, ph = size * dp * 2, pw = tw + size * dp * 1.8;
+  rr(g, xRight - pw, yTop, pw, ph, ph / 2); g.fillStyle = bg; g.fill();
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, xRight - pw / 2, yTop + ph / 2 + 0.5 * dp);
+  g.textBaseline = 'alphabetic';
+}
+
+function glowStroke(a, path, color, width, blur) {
+  const { g, dp } = a;
+  g.save(); g.shadowColor = color; g.shadowBlur = blur * dp; g.strokeStyle = color; g.lineWidth = width * dp; g.lineCap = 'round'; g.stroke(path); g.restore();
+  g.save(); g.strokeStyle = color; g.lineWidth = width * dp; g.lineCap = 'round'; g.stroke(path); g.restore();
+}
+function glowDot(a, x, y, r, color) {
+  const { g, dp } = a;
+  g.save(); g.shadowColor = color; g.shadowBlur = 14 * dp; g.fillStyle = color; g.beginPath(); g.arc(x, y, r * dp, 0, 7); g.fill(); g.restore();
+}
+
+function monotone(pts) {
+  const n = pts.length, p = new Path2D();
+  p.moveTo(pts[0][0], pts[0][1]);
+  const dx = [], m = [];
+  for (let i = 0; i < n - 1; i++) { dx.push(pts[i + 1][0] - pts[i][0]); m.push((pts[i + 1][1] - pts[i][1]) / dx[i]); }
+  const t = [m[0]];
+  for (let i = 1; i < n - 1; i++) t.push(m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2);
+  t.push(m[n - 2]);
+  for (let i = 0; i < n - 1; i++) { if (m[i] === 0) { t[i] = t[i + 1] = 0; continue; } const A = t[i] / m[i], B = t[i + 1] / m[i], H = A * A + B * B; if (H > 9) { const k = 3 / Math.sqrt(H); t[i] = k * A * m[i]; t[i + 1] = k * B * m[i]; } }
+  for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; p.bezierCurveTo(pts[i][0] + h, pts[i][1] + t[i] * h, pts[i + 1][0] - h, pts[i + 1][1] - t[i + 1] * h, pts[i + 1][0], pts[i + 1][1]); }
+  return p;
+}
+
+const LIME = '#B8F35A', TEAL = '#2BB6A3', BLUE = '#3B82F6', ORANGE = '#F97316', GREEN = '#4ADE80', NEON = '#6CFF3F', WHITE = '#F2F5F3', MUTED = 'rgba(236,243,238,0.55)', FAINT = 'rgba(236,243,238,0.32)';
+
+// ── Today (4×2)
+function today(d) {
+  const a = art(320, 160), { g, w, h, dp } = a;
+  const p = d.total ? d.done / d.total : 0;
+  card(a, LIME, 0.35 + 0.65 * p);
+  const pad = 22 * dp;
+  text(a, 'today', pad, pad + 10 * dp, 13, MUTED);
+  text(a, d.date, pad, pad + 26 * dp, 11, FAINT);
+  pill(a, `${d.points > 0 ? '+' : ''}${d.points} pts`, w - pad, pad - 4 * dp, 11, LIME, 'rgba(255,255,255,0.08)');
+  // big thin number
+  const big = h * 0.44 / dp;
+  const bw = text(a, String(d.done), pad - 3 * dp, h - pad + 2 * dp, big, WHITE, FONT_THIN);
+  text(a, `/${d.total}`, pad + bw, h - pad + 2 * dp, big * 0.42, MUTED, FONT_THIN);
+  g.font = `${FONT_THIN} ${big * 0.42 * dp}px ${FAMILY}`; const sw = g.measureText(`/${d.total}`).width;
+  text(a, 'tasks', pad + bw + sw + 6 * dp, h - pad - 12 * dp, 11, MUTED);
+  text(a, 'done', pad + bw + sw + 6 * dp, h - pad + 1 * dp, 11, MUTED);
+  // next tasks on the right
+  const colX = w * 0.52, colW = w - colX - pad;
+  d.tasks.slice(0, 3).forEach((t, i) => {
+    const y = h * 0.48 + i * 20 * dp;
+    g.beginPath(); g.arc(colX + 5 * dp, y - 4 * dp, 4.5 * dp, 0, 7); g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 1.2 * dp; g.stroke();
+    text(a, t, colX + 16 * dp, y, 12.5, 'rgba(236,243,238,0.85)', FONT_LIGHT, 'left', FAMILY, colW - 16 * dp);
+  });
+  if (d.more) text(a, `+${d.more} more`, colX + 16 * dp, h * 0.48 + 3 * 20 * dp, 11, FAINT);
+  return a.c;
+}
+
+// ── Progress gauge (2×2)
+function progress(d) {
+  const a = art(160, 160), { g, w, h, dp } = a;
+  const p = d.total ? d.done / d.total : 0;
+  card(a, LIME, 0.4 + 0.6 * p);
+  const cx = w / 2, cy = h * 0.56, R = w * 0.36;
+  const a0 = Math.PI * 0.8, a1 = Math.PI * 2.2;
+  // ticks
+  for (let i = 0; i <= 48; i++) {
+    const t = a0 + (a1 - a0) * (i / 48), long = i % 6 === 0;
+    const r1 = R + 7 * dp, r2 = R + (long ? 12 : 10) * dp;
+    g.beginPath(); g.moveTo(cx + Math.cos(t) * r1, cy + Math.sin(t) * r1); g.lineTo(cx + Math.cos(t) * r2, cy + Math.sin(t) * r2);
+    g.strokeStyle = i / 48 <= p ? 'rgba(184,243,90,0.7)' : 'rgba(255,255,255,0.18)'; g.lineWidth = 1 * dp; g.stroke();
+  }
+  // track + progress arc
+  g.beginPath(); g.arc(cx, cy, R, a0, a1); g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 5 * dp; g.lineCap = 'round'; g.stroke();
+  if (p > 0) {
+    const arc = new Path2D(); arc.arc(cx, cy, R, a0, a0 + (a1 - a0) * p);
+    const grad = g.createLinearGradient(cx - R, 0, cx + R, 0); grad.addColorStop(0, TEAL); grad.addColorStop(1, LIME);
+    g.save(); g.shadowColor = LIME; g.shadowBlur = 12 * dp; g.strokeStyle = grad; g.lineWidth = 5 * dp; g.lineCap = 'round'; g.stroke(arc); g.restore();
+    const e = a0 + (a1 - a0) * p; glowDot(a, cx + Math.cos(e) * R, cy + Math.sin(e) * R, 4.5, '#ffffff');
+  }
+  pill(a, 'today', cx + 22 * dp, cy - R * 0.45, 10, 'rgba(236,243,238,0.8)', 'rgba(255,255,255,0.08)');
+  const pct = Math.round(p * 100);
+  const big = 46;
+  const tw = text(a, String(pct), cx - 6 * dp, h - 22 * dp, big, WHITE, FONT_THIN, 'center');
+  text(a, '%', cx - 6 * dp + tw / 2 + 1 * dp, h - 22 * dp - big * 0.5 * dp, 14, WHITE, FONT_LIGHT);
+  return a.c;
+}
+
+// ── Habits capsules (4×2)
+function habits(d) {
+  const a = art(320, 160), { g, w, h, dp } = a;
+  const done = d.habits.filter((x) => x.value >= x.target).length;
+  card(a, BLUE, 0.55, {});
+  const pad = 22 * dp;
+  text(a, 'daily', pad, pad + 10 * dp, 13, MUTED);
+  text(a, 'habits', pad, pad + 27 * dp, 15, WHITE, FONT_LIGHT);
+  const bw = text(a, String(done), pad - 2 * dp, h - pad + 2 * dp, 52, WHITE, FONT_THIN);
+  text(a, `/${d.habits.length}`, pad + bw, h - pad + 2 * dp, 22, MUTED, FONT_THIN);
+  // capsules
+  const n = d.habits.length, area = w * 0.56, x0 = w - pad - area, cw = Math.min(26 * dp, area / n - 8 * dp), gap = (area - cw * n) / Math.max(1, n - 1);
+  const top = pad, bot = h - pad - 14 * dp, ch = bot - top;
+  d.habits.forEach((hb, i) => {
+    const x = x0 + i * (cw + gap), f = Math.min(1, hb.value / hb.target);
+    rr(g, x, top, cw, ch, cw / 2); g.fillStyle = 'rgba(255,255,255,0.07)'; g.fill();
+    if (f > 0) {
+      g.save(); rr(g, x, top, cw, ch, cw / 2); g.clip();
+      const fh = ch * f;
+      if (f >= 1) { g.shadowColor = '#fff'; g.shadowBlur = 12 * dp; g.fillStyle = '#fff'; }
+      else { const gr = g.createLinearGradient(0, bot - fh, 0, bot); gr.addColorStop(0, '#7fb0ff'); gr.addColorStop(1, BLUE); g.fillStyle = gr; }
+      rr(g, x, bot - fh, cw, fh, cw / 2); g.fill(); g.restore();
+    }
+    text(a, hb.name.slice(0, 3).toLowerCase(), x + cw / 2, h - pad + 2 * dp, 9.5, f >= 1 ? WHITE : FAINT, FONT_MED, 'center');
+  });
+  return a.c;
+}
+
+// ── Coming up (4×2)
+function upcoming(d) {
+  const a = art(320, 160), { g, w, h, dp } = a;
+  card(a, TEAL, 0.6);
+  const pad = 22 * dp;
+  text(a, 'coming', pad, pad + 10 * dp, 13, MUTED);
+  text(a, 'up', pad, pad + 27 * dp, 15, WHITE);
+  const bw = text(a, String(d.items.length), pad - 2 * dp, h - pad + 2 * dp, 56, WHITE, FONT_THIN);
+  text(a, 'planned', pad + bw + 4 * dp, h - pad, 11, MUTED);
+  const colX = w * 0.42, colW = w - colX - pad;
+  d.items.slice(0, 4).forEach((it, i) => {
+    const y = pad + 12 * dp + i * 25 * dp;
+    pill(a, it.when, w - pad, y - 12 * dp, 9.5, '#9df0e0', 'rgba(43,182,163,0.18)');
+    text(a, it.title, colX, y, 12.5, 'rgba(236,243,238,0.88)', FONT_LIGHT, 'left', FAMILY, colW - 70 * dp);
+  });
+  return a.c;
+}
+
+// ── Rank ruler (4×2)
+function rank(d) {
+  const a = art(320, 160), { g, w, h, dp } = a;
+  card(a, ORANGE, 0.9);
+  const pad = 22 * dp;
+  text(a, 'discipline rank', w / 2, pad + 8 * dp, 13, MUTED, FONT_LIGHT, 'center');
+  text(a, 'this week', w / 2, pad + 23 * dp, 10.5, FAINT, FONT_LIGHT, 'center');
+  // a wide, shallow arc of ticks with a needle at your place
+  const chord = w * 0.78, sag = 16 * dp, R = (chord * chord) / (8 * sag) + sag / 2;
+  const cx = w / 2, arcTop = h * 0.36, cy = arcTop + R, half = Math.asin(chord / 2 / R);
+  for (let i = 0; i <= 64; i++) {
+    const t = -Math.PI / 2 - half + 2 * half * (i / 64), long = i % 8 === 0;
+    const r1 = R, r2 = R - (long ? 11 : 6) * dp;
+    g.beginPath(); g.moveTo(cx + Math.cos(t) * r1, cy + Math.sin(t) * r1); g.lineTo(cx + Math.cos(t) * r2, cy + Math.sin(t) * r2);
+    g.strokeStyle = long ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.22)'; g.lineWidth = 1 * dp; g.stroke();
+  }
+  const pos = d.of > 1 ? 1 - (d.me - 1) / (d.of - 1) : 1;
+  const tn = -Math.PI / 2 - half + 2 * half * pos;
+  g.save(); g.shadowColor = '#fff'; g.shadowBlur = 8 * dp;
+  g.beginPath(); g.moveTo(cx + Math.cos(tn) * (R + 10 * dp), cy + Math.sin(tn) * (R + 10 * dp)); g.lineTo(cx + Math.cos(tn) * (R - 20 * dp), cy + Math.sin(tn) * (R - 20 * dp));
+  g.strokeStyle = '#fff'; g.lineWidth = 1.6 * dp; g.stroke(); g.restore();
+  const big = 64;
+  const tw = text(a, `#${d.me}`, w / 2, h - 18 * dp, big, WHITE, FONT_THIN, 'center');
+  text(a, `of ${d.of}`, w / 2 + tw / 2 + 4 * dp, h - 18 * dp - big * 0.55 * dp, 12, MUTED);
+  text(a, `${d.points} pts`, w / 2 - tw / 2 - 6 * dp, h - 18 * dp - big * 0.55 * dp, 12, MUTED, FONT_LIGHT, 'right');
+  return a.c;
+}
+
+// ── Quote (4×2)
+function quote(d) {
+  const a = art(320, 160), { g, w, h, dp } = a;
+  card(a, GREEN, 0.25, { blob: GREEN });
+  const pad = 22 * dp;
+  text(a, 'quote', pad, pad + 10 * dp, 13, MUTED);
+  text(a, 'tap for another', w - pad, pad + 10 * dp, 10, FAINT, FONT_LIGHT, 'right');
+  // typewriter text, wrapped
+  g.font = `400 ${12.5 * dp}px ${MONO}`; g.fillStyle = 'rgba(236,243,238,0.82)'; g.textAlign = 'left';
+  const words = `«${d.text}»`.split(' '); let line = '', y = pad + 40 * dp; const maxW = w - pad * 2, lh = 17 * dp;
+  for (const word of words) { const t = line ? line + ' ' + word : word; if (g.measureText(t).width > maxW) { g.fillText(line, pad, y); y += lh; line = word; } else line = t; }
+  g.fillText(line, pad, y);
+  text(a, `— ${d.author}`, pad, h - pad + 2 * dp, 11, GREEN, FONT_MED);
+  return a.c;
+}
+
+// ── Consistency (4×2)
+function consistency(d) {
+  const a = art(320, 170), { g, w, h, dp } = a;
+  card(a, NEON, 0.85);
+  const pad = 20 * dp;
+  text(a, 'consistency · 14 days', pad, pad + 8 * dp, 11.5, MUTED);
+  pill(a, `${d.active}/14 active`, w - pad, pad - 6 * dp, 10, 'rgba(236,243,238,0.85)', 'rgba(255,255,255,0.08)');
+  const vals = d.mine, all = [...vals, ...(d.top || [])];
+  const lo = Math.min(0, ...all), hi = Math.max(10, ...all);
+  const x = (i) => -6 * dp + i * (w + 12 * dp) / (vals.length - 1);
+  const top = pad + 26 * dp, bot = h * 0.58;
+  const y = (v) => top + (1 - (v - lo) / (hi - lo)) * (bot - top);
+  const pts = vals.map((v, i) => [x(i), y(v)]);
+  if (d.top) { const tp = d.top.map((v, i) => [x(i), y(v)]); g.save(); g.setLineDash([4 * dp, 5 * dp]); g.strokeStyle = 'rgba(200,205,203,0.45)'; g.lineWidth = 1.4 * dp; g.stroke(monotone(tp)); g.restore(); }
+  // drop lines + small dots at a few points, a big dot at the peak
+  let peak = 0; vals.forEach((v, i) => { if (v > vals[peak]) peak = i; });
+  [2, 6, peak, vals.length - 2].forEach((i) => { g.beginPath(); g.moveTo(pts[i][0], pts[i][1]); g.lineTo(pts[i][0], h * 0.66); g.strokeStyle = 'rgba(108,255,63,0.22)'; g.lineWidth = 1 * dp; g.stroke(); });
+  glowStroke(a, monotone(pts), NEON, 2.6, 16);
+  [2, 6, vals.length - 2].forEach((i) => glowDot(a, pts[i][0], pts[i][1], 3.2, NEON));
+  glowDot(a, pts[peak][0], pts[peak][1], 7, '#e9ffd9');
+  const bw = text(a, String(d.avg), pad - 2 * dp, h - 16 * dp, 44, WHITE, FONT_THIN);
+  text(a, 'avg pts', pad + bw + 6 * dp, h - 30 * dp, 11, MUTED);
+  text(a, 'a day', pad + bw + 6 * dp, h - 17 * dp, 11, MUTED);
+  if (d.topName) {
+    g.save(); g.setLineDash([3 * dp, 3 * dp]); g.strokeStyle = 'rgba(200,205,203,0.6)'; g.lineWidth = 1.4 * dp;
+    g.beginPath(); g.moveTo(w - pad - 96 * dp, h - 21 * dp); g.lineTo(w - pad - 80 * dp, h - 21 * dp); g.stroke(); g.restore();
+    text(a, `@${d.topName} ${d.topAvg}`, w - pad, h - 17 * dp, 11, 'rgba(236,243,238,0.7)', FONT_LIGHT, 'right');
+  }
+  return a.c;
+}
+
+const grid = document.getElementById('grid');
+grid.append(
+  today({ date: 'Mon, Dec 1', done: 3, total: 5, points: 45, tasks: ['Complete HCI assignment', 'Gym', 'Read 20 pages'], more: 0 }),
+  progress({ done: 3, total: 5 }),
+  habits({ habits: [{ name: 'Water', value: 8, target: 8 }, { name: 'Study', value: 1, target: 2 }, { name: 'Gym', value: 1, target: 1 }, { name: 'Sleep', value: 3, target: 7 }, { name: 'Read', value: 10, target: 20 }] }),
+  upcoming({ items: [{ title: 'Submit HCI report', when: 'Tomorrow' }, { title: 'Dentist', when: 'Fri 5' }, { title: 'Pay rent', when: 'Mon 8' }] }),
+  rank({ me: 2, of: 12, points: 140 }),
+  quote({ text: 'Discipline is the bridge between goals and accomplishment.', author: 'Jim Rohn' }),
+  consistency({ mine: [20, 35, 30, 45, 40, 60, 55, 70, 120, 150, 90, 60, 75, 80], top: [80, 85, 90, 82, 95, 100, 92, 98, 105, 110, 100, 104, 108, 112], active: 13, avg: 94, topName: 'sara', topAvg: 113 }),
+);
+</script>
+</body></html>

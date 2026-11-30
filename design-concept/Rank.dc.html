@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Discipline rank</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#050807;color:#ECF3EE;color-scheme:dark}
+a{color:#4ADE80}a:hover{color:#86EFAC}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: radial-gradient(460px circle at 50% 22%, rgba(34,197,94,0.32), transparent 70%), radial-gradient(360px circle at 0% 100%, rgba(16,185,129,0.16), transparent 70%), #050807; color: #ECF3EE; display: flex; flex-direction: column; padding-top: 44px">
+<header style="padding: 8px 20px 0">
+<p style="margin: 0; font-size: 13px; color: #9FB3A8; font-weight: 500">Who showed up</p>
+<h1 style="margin: 2px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 600; letter-spacing: -0.01em">Discipline rank</h1>
+</header>
+
+<div role="group" aria-label="Period" style="margin: 16px 20px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 4px">
+<sc-for list="{{ periods }}" as="p" hint-placeholder-count="3">
+<button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.pressed }}" style="{{ p.style }}">{{ p.label }}</button>
+</sc-for>
+</div>
+
+<div style="margin: 20px 20px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; background: #9A3412; border: 1px solid rgba(255,255,255,0.18); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 18px">R</div>
+<span style="font-size: 13px; font-weight: 600">@rafi</span>
+<div style="width: 100%; height: 84px; box-sizing: border-box; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px 14px 4px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700">2</span><span style="font-size: 12px; color: #9FB3A8">1,410 pts</span></div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div aria-hidden="true" style="width: 60px; height: 60px; border-radius: 50%; background: #0F766E; border: 2px solid #4ADE80; box-shadow: 0 0 24px rgba(74,222,128,0.5); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 20px">N</div>
+<span style="font-size: 13px; font-weight: 600">@nadia</span>
+<div style="width: 100%; height: 116px; box-sizing: border-box; background: linear-gradient(180deg, rgba(74,222,128,0.28), rgba(74,222,128,0.06)); border: 1px solid rgba(74,222,128,0.45); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px 14px 4px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; color: #4ADE80">1</span><span style="font-size: 12px; color: #B8D9C4">1,520 pts<br>74 tasks done</span></div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; background: #15803D; border: 1px solid rgba(255,255,255,0.18); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 18px">M</div>
+<span style="font-size: 13px; font-weight: 600">@mila</span>
+<div style="width: 100%; height: 64px; box-sizing: border-box; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px 14px 4px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700">3</span><span style="font-size: 12px; color: #9FB3A8">1,330 pts</span></div>
+</div>
+</div>
+
+<ol style="list-style: none; margin: 16px 20px 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+<li style="{{ r.style }}">
+<span style="width: 24px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #9FB3A8">{{ r.rank }}</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">@{{ r.name }}</span><span style="font-size: 12px; color: #9FB3A8">{{ r.done }} tasks done · {{ r.streak }}-day streak</span></span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600">{{ r.score }}</span>
+</li>
+</sc-for>
+</ol>
+
+<p style="margin: 14px 20px 0; display: flex; gap: 8px; font-size: 12px; line-height: 1.5; color: #9FB3A8">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 1px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+<span>Ranked by points: the more tasks you finish, the higher you go. Others see points and counts only, never task names. <a href="Points.dc.html" style="font-weight: 600">How points work</a></span>
+</p>
+
+<nav aria-label="Main" style="margin-top: auto; display: flex; border-top: 1px solid rgba(255,255,255,0.10); background: rgba(5,8,7,0.55); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 6px 12px 22px">
+<a href="Main.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; text-decoration: none; color: #9FB3A8; font-size: 12px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Tasks</a>
+<a href="Rank.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; text-decoration: none; color: #4ADE80; font-size: 12px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Rank</a>
+<a href="Profile.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; text-decoration: none; color: #9FB3A8; font-size: 12px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const current = (this.state && this.state.period) || 'week';
+const base = 'min-height: 40px; border: 0; border-radius: 10px; font: inherit; font-size: 14px; cursor: pointer; ';
+const periods = [['week', 'This week'], ['month', 'Month'], ['all', 'All time']].map(([id, label]) => ({
+label,
+pressed: id === current ? 'true' : 'false',
+style: base + (id === current ? 'background: rgba(74,222,128,0.16); box-shadow: inset 0 0 0 1px rgba(74,222,128,0.35); color: #ECF3EE; font-weight: 600' : 'background: transparent; color: #9FB3A8; font-weight: 500'),
+pick: () => this.setState({ period: id })
+}));
+const rowBase = 'display: flex; align-items: center; gap: 12px; border-radius: 14px; padding: 10px 14px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); ';
+const rows = [
+{ rank: 4, name: 'your_name', streak: 12, done: 58, score: '1,240', you: true },
+{ rank: 5, name: 'tanvir', streak: 6, done: 47, score: '980' },
+{ rank: 6, name: 'ayesha', streak: 3, done: 39, score: '760' },
+{ rank: 7, name: 'omar', streak: 1, done: 22, score: '410' }
+].map((r) => ({ ...r, style: rowBase + (r.you ? 'background: rgba(74,222,128,0.14); border: 1px solid rgba(74,222,128,0.45)' : 'background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12)') }));
+return { periods, rows };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+# On every push to main:
+#   1. publishes the web app (www/) to GitHub Pages, for iPhone and desktop users
+#   2. (optional) builds the Android APK and attaches it to a GitHub Release.
+#      Off by default: the signing key is not in this public repo. To turn it on, add the
+#      key as secrets (see README) and set the repository variable BUILD_APK to true.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  web:
+    name: Web app (GitHub Pages)
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: www
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  android:
+    name: Android APK
+    if: vars.BUILD_APK == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # The version comes from release.json (bumped by scripts/release.mjs).
+      - name: Read the version
+        run: echo "DAYLINE_VERSION_NAME=$(node -p "require('./release.json').versionName")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install and copy the web app into the Android project
+        run: |
+          npm ci
+          npx cap sync android
+
+      # Optional: your own private signing key, stored as repository secrets.
+      - name: Use your own signing key (if set up)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        if: ${{ env.KEYSTORE_BASE64 != '' }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "DAYLINE_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "DAYLINE_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "DAYLINE_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          echo "DAYLINE_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+
+      - name: Build the APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../UltraHabit.apk
+
+      - name: Publish a GitHub Release with the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${DAYLINE_VERSION_NAME}" UltraHabit.apk --repo "$GITHUB_REPOSITORY" \
+            --title "UltraHabit ${DAYLINE_VERSION_NAME}" \
+            --notes "Android app. Download **UltraHabit.apk** below, open it on your phone and allow installing from your browser if asked." \
+            --latest

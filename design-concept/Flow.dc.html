@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How tasks move</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#050807;color:#ECF3EE}
+a{color:#4ADE80}a:hover{color:#86EFAC}
+</style>
+</helmet>
+<div style="position: relative; width: 1800px; height: 560px; box-sizing: border-box; background: radial-gradient(520px circle at 50% 30%, rgba(34,197,94,0.26), transparent 70%), radial-gradient(420px circle at 5% 90%, rgba(94,234,212,0.12), transparent 70%), radial-gradient(420px circle at 95% 10%, rgba(74,222,128,0.14), transparent 70%), #050807; color: #ECF3EE; border-radius: 24px; overflow: hidden">
+
+<div style="position: absolute; left: 60px; top: 80px; width: 360px; height: 170px; box-sizing: border-box; background: rgba(255,255,255,0.06); border: 1px solid rgba(94,234,212,0.45); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 18px; padding: 22px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #5EEAD4">FUTURE</p>
+<p style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Tasks with a date</p>
+<p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #9FB3A8">You pick a day. It waits here until then.</p>
+</div>
+
+<div style="position: absolute; left: 720px; top: 80px; width: 360px; height: 170px; box-sizing: border-box; background: rgba(74,222,128,0.10); border: 1px solid rgba(74,222,128,0.55); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 18px; padding: 22px; box-shadow: 0 0 40px rgba(74,222,128,0.18)">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #4ADE80">TODAY (PRESENT)</p>
+<p style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">A fresh list every day</p>
+<p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #B8D9C4">Starts empty, plus anything due today.</p>
+</div>
+
+<div style="position: absolute; left: 1380px; top: 80px; width: 360px; height: 170px; box-sizing: border-box; background: #4ADE80; color: #04130A; border-radius: 18px; padding: 22px; box-shadow: 0 0 40px rgba(74,222,128,0.30)">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #14532D">DONE</p>
+<p style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">+10 points per task</p>
+<p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #14532D">More tasks done means more points. Rank updates automatically.</p>
+</div>
+
+<div style="position: absolute; left: 720px; top: 370px; width: 360px; height: 150px; box-sizing: border-box; background: rgba(255,255,255,0.06); border: 1px solid rgba(245,185,122,0.45); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 18px; padding: 22px">
+<p style="margin: 0; font-size: 13px; font-weight: 600; color: #F5B97A">PAST</p>
+<p style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Didn't get done</p>
+<p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #9FB3A8">Bring it back to today, or let it go.</p>
+</div>
+
+<div aria-hidden="true" style="position: absolute; left: 424px; top: 164px; width: 282px; height: 2px; background: #9FB3A8"></div>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="position: absolute; left: 704px; top: 158px"><path d="M0 0L14 7L0 14z" fill="#9FB3A8"/></svg>
+<p style="position: absolute; left: 424px; top: 128px; width: 282px; margin: 0; text-align: center; font-size: 13px; font-weight: 600">On its date, automatically</p>
+
+<div aria-hidden="true" style="position: absolute; left: 1084px; top: 164px; width: 282px; height: 2px; background: #4ADE80"></div>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="position: absolute; left: 1364px; top: 158px"><path d="M0 0L14 7L0 14z" fill="#4ADE80"/></svg>
+<p style="position: absolute; left: 1084px; top: 128px; width: 282px; margin: 0; text-align: center; font-size: 13px; font-weight: 600">You check it off</p>
+
+<div aria-hidden="true" style="position: absolute; left: 829px; top: 254px; width: 2px; height: 100px; background: #F5B97A"></div>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="position: absolute; left: 823px; top: 352px"><path d="M0 0L14 0L7 14z" fill="#F5B97A"/></svg>
+<p style="position: absolute; left: 560px; top: 290px; width: 256px; margin: 0; text-align: right; font-size: 13px; font-weight: 600; color: #F5B97A">Not done by midnight</p>
+
+<div aria-hidden="true" style="position: absolute; left: 969px; top: 268px; width: 2px; height: 100px; background: #4ADE80"></div>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="position: absolute; left: 963px; top: 254px"><path d="M7 0L14 14L0 14z" fill="#4ADE80"/></svg>
+<p style="position: absolute; left: 984px; top: 290px; width: 256px; margin: 0; font-size: 13px; font-weight: 600">You tap "Move to today"</p>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":560}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
