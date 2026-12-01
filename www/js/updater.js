@@ -97,6 +97,14 @@ export async function checkForUpdates() {
   }
 }
 
+// Lets Android check for new versions while the app is closed and post
+// "Update available" (UpdateWatch.java). Off when notifications are switched off.
+export function watchInBackground(enabled, color) {
+  const p = getPlugins();
+  if (!p) return;
+  p.app.watch({ enabled, url: config.UPDATES_URL, files: RELEASES, color }).catch(() => {});
+}
+
 // Downloads the APK and opens Android's installer. onProgress(percent) while downloading.
 export async function installApk(apk, onProgress) {
   const p = getPlugins();

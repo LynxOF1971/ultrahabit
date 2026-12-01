@@ -41,6 +41,25 @@ public class AppUpdatePlugin extends Plugin {
         }
     }
 
+    // Background "Update available" notification (UpdateWatch).
+    //   watch({ enabled, url, files, color })
+    @PluginMethod
+    public void watch(PluginCall call) {
+        Context ctx = getContext();
+        if (!call.getBoolean("enabled", true)) {
+            UpdateWatch.cancel(ctx);
+            call.resolve();
+            return;
+        }
+        String url = call.getString("url"), files = call.getString("files");
+        if (url == null || files == null || !url.startsWith("https://")) {
+            call.reject("Bad update link");
+            return;
+        }
+        UpdateWatch.schedule(ctx, url, files, Art.parse(call.getString("color"), 0xFFB8F35A));
+        call.resolve();
+    }
+
     @PluginMethod
     public void install(PluginCall call) {
         String url = call.getString("url");

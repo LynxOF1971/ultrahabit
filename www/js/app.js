@@ -837,7 +837,7 @@ function renderSettings() {
       updater.updatesAvailable()
         ? `<section class="panel glass settings">
       <div class="panel-head"><h2>App version</h2><span id="app-version">${esc(state.versionLabel || '')}</span></div>
-      <p class="settings-note">New screens and features arrive by themselves. Bigger updates ask you to tap Install once.</p>
+      <p class="settings-note">New screens and features arrive by themselves. When a new app version is out, you get a notification, even with the app closed. Tap it, then tap Install.</p>
       <div class="btn-row" style="margin-top:12px"><button class="btn secondary" data-act="check-update">Check for updates</button></div>
     </section>`
         : ''
@@ -1455,6 +1455,7 @@ document.addEventListener('change', (e) => {
   if (e.target.matches('[data-act="toggle"]')) actions.toggle(e.target);
   if (e.target.matches('[data-act="setting"]')) {
     saveSettings({ [e.target.dataset.key]: e.target.checked });
+    if (e.target.dataset.key === 'notifications') updater.watchInBackground(e.target.checked, currentTheme().hex);
     render();
   }
   if (e.target.matches('[data-act="photo-pending"]')) onPendingPhoto(e.target);
@@ -1812,6 +1813,7 @@ function showUpdateSheet(apk) {
 
 async function startUpdates() {
   if (!updater.updatesAvailable()) return;
+  updater.watchInBackground(getSettings().notifications, currentTheme().hex);
   const v = await updater.installedVersion();
   state.versionLabel = `${v.native || ''}${v.web !== v.native ? ` · screens ${v.web}` : ''}`;
   setTimeout(async () => showUpdateResult(await updater.checkForUpdates()), 2500);
