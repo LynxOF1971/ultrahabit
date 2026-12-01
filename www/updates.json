@@ -1,17 +1,17 @@
 {
   "web": {
-    "version": "1.20.1",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.20.1/web.zip",
-    "checksum": "923e48e570e88bca0653083f69e9e84d7a001ba49cd3ac924a7e228febff4d98",
-    "minNative": 20,
-    "notes": "Test update: checks that new screens arrive inside the app.",
-    "date": "2026-12-01T10:21:19.404Z"
+    "version": "1.21.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.21.0/web.zip",
+    "checksum": "7fd7e9d64df15fd9a52c10a0331ce04c7f3f9b93ea205a47c46fda98749c30e3",
+    "minNative": 21,
+    "notes": "New: a focus timer on every task (countdown in your notifications) and theme colours in Settings: Lime, Mint, Sky, Lavender, Pink and Pearl.",
+    "date": "2026-12-01T17:26:20.045Z"
   },
   "apk": {
-    "versionCode": 20,
-    "version": "1.20.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.20.0/UltraHabit.apk",
-    "notes": "Updates now work from inside the app. Up next bar removed.",
-    "date": "2026-12-01T10:16:52.899Z"
+    "versionCode": 21,
+    "version": "1.21.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.21.0/UltraHabit.apk",
+    "notes": "New: a focus timer on every task (countdown in your notifications) and theme colours in Settings: Lime, Mint, Sky, Lavender, Pink and Pearl.",
+    "date": "2026-12-01T17:26:20.045Z"
   }
 }
