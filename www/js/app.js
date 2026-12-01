@@ -846,9 +846,13 @@ function renderSettings() {
     ${
       onPhone
         ? `<section class="panel glass settings">
-      <div class="panel-head"><h2>Timer island</h2><span id="overlay-state"></span></div>
-      <p class="settings-note">Shows a running timer around your selfie camera while you use other apps. Needs "Display over other apps".</p>
-      <div class="btn-row" style="margin-top:12px"><button class="btn secondary" data-act="overlay-settings">Open Android setting</button></div>
+      <div class="panel-head"><h2>Timer outside the app</h2></div>
+      <p class="settings-note">The countdown shows in your notifications, and as an island around your selfie camera while you use other apps.</p>
+      <ul class="timer-check" id="timer-check"><li>Checking…</li></ul>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn secondary" data-act="notif-settings">Notifications</button>
+        <button class="btn secondary" data-act="overlay-settings">Display over apps</button>
+      </div>
     </section>`
         : ''
     }
@@ -860,9 +864,19 @@ function renderSettings() {
   `;
 
   if (onPhone) {
-    timer.overlayAllowed().then((ok) => {
-      const el = document.getElementById('overlay-state');
-      if (el) el.textContent = ok ? 'On' : 'Off';
+    Promise.all([timer.health(), timer.cameraSpot()]).then(([h, cam]) => {
+      const box = document.getElementById('timer-check');
+      if (!box || !h) return;
+      const line = (ok, label, note = '') =>
+        `<li class="${ok ? 'ok' : 'bad'}"><b>${ok ? '✓' : '✕'}</b>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</li>`;
+      box.innerHTML =
+        line(h.notifications, 'Notifications for UltraHabit') +
+        line(h.channel, '"Focus timer" notifications') +
+        line(h.overlay, 'Display over other apps', 'Needed for the island outside the app') +
+        (h.running ? line(h.shown, 'Timer notification showing now', h.error || '') : '') +
+        `<li class="info">${esc(`${h.phone} · Android ${h.android} · camera ${
+          cam.found ? `found` : `not used${cam.holeTop != null ? ` (hole ${Math.round(cam.holeTop)}, page ${Math.round(cam.pageTop)})` : ''}`
+        }`)}</li>`;
     });
     notificationPermission().then((perm) => {
       const box = document.getElementById('perm-note');
@@ -1294,6 +1308,7 @@ const actions = {
   },
 
   'overlay-settings': () => timer.openOverlaySettings(),
+  'notif-settings': () => timer.openNotificationSettings(),
 
   'quote-freq': (el) => {
     saveSettings({ quotes: el.dataset.value });
@@ -1609,7 +1624,59 @@ function showTimerSheet(task) {
       timer.start(task, minutes);
       if (!canNotify) toast('Timer set. Allow notifications for UltraHabit to see it outside the app.', true);
       else toast(`Timer set: ${minutes} min. You've got this.`);
-      if (timer.hasNotification()) offerOverlay();
+      if (timer.hasNotification()) setTimeout(checkTimerOutside, 1500);
+    }
+  });
+}
+
+// After a timer starts on Android: is it really showing outside the app? If something
+// blocks it, say what and offer the button that fixes it.
+async function checkTimerOutside() {
+  const h = await timer.health();
+  if (!h || !h.running) return;
+  if (!h.notifications || !h.channel) {
+    return showFixSheet(
+      'Turn on timer notifications',
+      h.notifications
+        ? 'The "Focus timer" notifications for UltraHabit are switched off on this phone, so the countdown can\'t show outside the app.'
+        : "Notifications for UltraHabit are switched off on this phone, so the countdown can't show outside the app.",
+      'Open notification settings',
+      timer.openNotificationSettings
+    );
+  }
+  if (!h.shown) {
+    toast(`The timer notification didn't start${h.error ? ` (${h.error})` : ''}. Send this to support.`, true);
+    return;
+  }
+  offerOverlay();
+}
+
+function showFixSheet(title, text, button, action) {
+  document.getElementById('fix-sheet')?.remove();
+  const sheet = document.createElement('div');
+  sheet.id = 'fix-sheet';
+  sheet.className = 'sheet-backdrop';
+  sheet.innerHTML = `
+    <div class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="fix-title">
+      <span class="timer-sheet-icon" aria-hidden="true">${icon.bell}</span>
+      <h2 id="fix-title">${esc(title)}</h2>
+      <p class="sheet-notes">${esc(text)}</p>
+      <div class="sheet-actions">
+        <button class="btn primary block" data-fix="go">${esc(button)}</button>
+        <button class="btn secondary block" data-fix="later">Not now</button>
+      </div>
+    </div>`;
+  document.body.appendChild(sheet);
+  const close = () => {
+    sheet.classList.add('closing');
+    setTimeout(() => sheet.remove(), 280);
+  };
+  sheet.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fix]');
+    if (e.target === sheet || b?.dataset.fix === 'later') return close();
+    if (b?.dataset.fix === 'go') {
+      close();
+      action();
     }
   });
 }
@@ -2021,6 +2088,7 @@ async function start() {
   startUpdates();
   timer.resumeOnLaunch();
   timerButtonsPressed();
+  if (timer.isRunning() && timer.hasNotification()) setTimeout(checkTimerOutside, 3500);
   if (state.user) {
     // Also feeds the Rank widget, so load it whatever screen is open.
     await loadBoard();

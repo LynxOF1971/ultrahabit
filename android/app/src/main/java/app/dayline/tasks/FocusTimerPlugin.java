@@ -1,6 +1,10 @@
 package app.dayline.tasks;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.Context;
 import android.content.Intent;
+import android.service.notification.StatusBarNotification;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.os.Build;
@@ -66,7 +70,9 @@ public class FocusTimerPlugin extends Plugin {
                 getBridge().getWebView().getLocationOnScreen(at);
                 if (dc != null) {
                     for (Rect b : dc.getBoundingRects()) {
-                        if (b.top > 4 * d || b.width() > 200 * d) continue; // only a hole/notch at the top
+                        if (b.top > 80 * d || b.width() > 200 * d) continue; // a hole or notch near the top (some phones report it a bit below the edge)
+                        r.put("holeTop", b.top / d);
+                        r.put("pageTop", at[1] / d);
                         if (at[1] > b.top) break;
                         r.put("found", true);
                         r.put("x", ((b.left + b.right) / 2f - at[0]) / d);
@@ -93,6 +99,49 @@ public class FocusTimerPlugin extends Plugin {
     public void openOverlaySettings(PluginCall call) {
         Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             android.net.Uri.parse("package:" + getContext().getPackageName()));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    // Why the timer might not show outside the app. Everything the app's timer check needs.
+    @PluginMethod
+    public void health(PluginCall call) {
+        Context c = getContext();
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        JSObject r = new JSObject();
+        boolean on = Build.VERSION.SDK_INT < 24 || nm.areNotificationsEnabled();
+        boolean channel = true;
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = nm.getNotificationChannel(FocusTimer.CH_LIVE);
+            channel = ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+        }
+        boolean shown = false;
+        if (Build.VERSION.SDK_INT >= 23) {
+            for (StatusBarNotification n : nm.getActiveNotifications()) if (n.getId() == FocusTimer.ID_LIVE) shown = true;
+        }
+        r.put("notifications", on);
+        r.put("channel", channel);
+        r.put("service", TimerService.running);
+        r.put("shown", shown);
+        r.put("overlay", Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(c));
+        r.put("running", FocusTimer.prefs(c).getString("taskId", null) != null);
+        r.put("error", FocusTimer.prefs(c).getString("error", null));
+        r.put("android", Build.VERSION.RELEASE);
+        r.put("phone", Build.MANUFACTURER + " " + Build.MODEL);
+        call.resolve(r);
+    }
+
+    // Android's notification settings for UltraHabit.
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        Intent i;
+        if (Build.VERSION.SDK_INT >= 26) {
+            i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+        } else {
+            i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getContext().getPackageName()));
+        }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(i);
         call.resolve();

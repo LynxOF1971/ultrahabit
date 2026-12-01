@@ -86,8 +86,15 @@ public class FocusTimer extends BroadcastReceiver {
 
         // The service keeps the notification counting and draws the island over other apps.
         Intent svc = new Intent(c, TimerService.class);
-        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(svc);
-        else c.startService(svc);
+        prefs(c).edit().remove("error").apply();
+        try {
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(svc);
+            else c.startService(svc);
+        } catch (Exception e) {
+            // Couldn't start the service: show the notification without it, and remember why.
+            prefs(c).edit().putString("error", "start: " + e.getClass().getSimpleName() + " " + e.getMessage()).apply();
+            c.getSystemService(NotificationManager.class).notify(ID_LIVE, live(c));
+        }
 
         // Backup for "Time's up", in case Android stops the service.
         AlarmManager am = c.getSystemService(AlarmManager.class);

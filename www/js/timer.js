@@ -52,6 +52,19 @@ export async function overlayAllowed() {
   }
 }
 export const openOverlaySettings = () => native()?.openOverlaySettings().catch(() => {});
+export const openNotificationSettings = () => native()?.openNotificationSettings().catch(() => {});
+
+// What's stopping the timer from showing outside the app (Android). null on the website.
+// { notifications, channel, service, shown, overlay, running, error, android, phone }
+export async function health() {
+  const p = native();
+  if (!p) return null;
+  try {
+    return await p.health();
+  } catch {
+    return null;
+  }
+}
 
 // Where the selfie camera hole is (Android app only): { found, x, y, w, h } in CSS pixels.
 export async function cameraSpot() {

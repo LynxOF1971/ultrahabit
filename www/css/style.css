@@ -1240,3 +1240,12 @@ img.avatar.me { box-shadow: 0 0 0 2px var(--green), 0 0 24px rgba(var(--accent-r
 .island.at-camera { top: max(2px, calc(var(--cam-y) - 20px)); }
 .island.at-camera:not(.open) { left: clamp(80px, var(--cam-x), calc(100vw - 80px)); width: 150px; }
 .island.at-camera.open .island-head { padding-top: calc(var(--cam-h, 24px) + 6px); }
+
+/* Settings → Timer outside the app: what's on and off */
+.timer-check { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.timer-check li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.timer-check li b { width: 18px; text-align: center; }
+.timer-check li.ok b { color: var(--green); }
+.timer-check li.bad b { color: #fecaca; }
+.timer-check li small { flex-basis: 100%; padding-left: 26px; color: var(--faint); font-size: 12px; }
+.timer-check li.info { color: var(--faint); font-size: 12px; padding-left: 26px; }

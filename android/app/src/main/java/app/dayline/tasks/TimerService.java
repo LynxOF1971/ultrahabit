@@ -33,6 +33,8 @@ import android.view.WindowMetrics;
 public class TimerService extends Service {
     // True while UltraHabit is on screen (MainActivity), where the app draws its own island.
     static volatile boolean appVisible = false;
+    // For the app's timer check (FocusTimerPlugin.health).
+    static volatile boolean running = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager wm;
@@ -52,11 +54,20 @@ public class TimerService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(FocusTimer.ID_LIVE, FocusTimer.live(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(FocusTimer.ID_LIVE, FocusTimer.live(this));
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(FocusTimer.ID_LIVE, FocusTimer.live(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(FocusTimer.ID_LIVE, FocusTimer.live(this));
+            }
+        } catch (Exception e) {
+            // The phone refused: remember why for the app, and fall back to a plain notification.
+            FocusTimer.prefs(this).edit().putString("error", "service: " + e.getClass().getSimpleName() + " " + e.getMessage()).apply();
+            try {
+                getSystemService(NotificationManager.class).notify(FocusTimer.ID_LIVE, FocusTimer.live(this));
+            } catch (Exception ignored) {}
         }
+        running = true;
         handler.removeCallbacks(tick);
         handler.post(tick);
         return START_STICKY;
@@ -101,7 +112,7 @@ public class TimerService extends Service {
                 DisplayCutout dc = m.getWindowInsets().getDisplayCutout();
                 if (dc != null) {
                     for (Rect b : dc.getBoundingRects()) {
-                        if (b.top > 4 * d || b.width() > 200 * d) continue;
+                        if (b.top > 80 * d || b.width() > 200 * d) continue; // a hole or notch near the top (some phones report it a bit below the edge)
                         cx = b.centerX();
                         cy = b.centerY();
                         break;
@@ -153,6 +164,7 @@ public class TimerService extends Service {
 
     @Override
     public void onDestroy() {
+        running = false;
         handler.removeCallbacks(tick);
         hideIsland();
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
