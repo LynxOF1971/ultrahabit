@@ -1,5 +1,6 @@
 package app.dayline.tasks;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.os.Build;
@@ -34,7 +35,9 @@ public class FocusTimerPlugin extends Plugin {
         }
         try {
             int color = Art.parse(call.getString("color"), FocusTimer.LIME);
-            FocusTimer.start(getContext(), taskId, title, endAt, color);
+            Object d = call.getData().opt("duration");
+            long duration = d instanceof Number ? ((Number) d).longValue() : 0;
+            FocusTimer.start(getContext(), taskId, title, endAt, duration, color);
             call.resolve();
         } catch (Exception e) {
             call.reject(e.getMessage());
@@ -76,6 +79,23 @@ public class FocusTimerPlugin extends Plugin {
             }
         } catch (Exception ignored) {}
         return r;
+    }
+
+    // "Display over other apps": needed for the island outside the app.
+    @PluginMethod
+    public void overlayStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("allowed", Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void openOverlaySettings(PluginCall call) {
+        Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            android.net.Uri.parse("package:" + getContext().getPackageName()));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
     }
 
     @PluginMethod

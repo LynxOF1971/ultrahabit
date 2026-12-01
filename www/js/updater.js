@@ -91,7 +91,7 @@ export async function checkForUpdates() {
       bundle = await p.live.download({ url: web.url, version: web.version, ...(web.checksum ? { checksum: web.checksum } : {}) });
     }
     await p.live.next({ id: bundle.id });
-    return { kind: 'web', web, ready: true };
+    return { kind: 'web', web, ready: true, bundleId: bundle.id };
   } catch {
     return { kind: 'web', web, ready: false };
   }
@@ -103,6 +103,13 @@ export function watchInBackground(enabled, color) {
   const p = getPlugins();
   if (!p) return;
   p.app.watch({ enabled, url: config.UPDATES_URL, files: RELEASES, color }).catch(() => {});
+}
+
+// Switches to a downloaded screens update right now (the app reloads into it).
+export async function applyWebUpdate(bundleId) {
+  const p = getPlugins();
+  if (!p || !bundleId) throw new Error('Update not available.');
+  await p.live.set({ id: bundleId });
 }
 
 // Downloads the APK and opens Android's installer. onProgress(percent) while downloading.

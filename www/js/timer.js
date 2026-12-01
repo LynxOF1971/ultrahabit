@@ -41,6 +41,18 @@ function native() {
 }
 export const hasNotification = () => !!native();
 
+// "Display over other apps" (Android): lets the island show outside UltraHabit.
+export async function overlayAllowed() {
+  const p = native();
+  if (!p) return false;
+  try {
+    return (await p.overlayStatus()).allowed;
+  } catch {
+    return false;
+  }
+}
+export const openOverlaySettings = () => native()?.openOverlaySettings().catch(() => {});
+
 // Where the selfie camera hole is (Android app only): { found, x, y, w, h } in CSS pixels.
 export async function cameraSpot() {
   const p = native();
@@ -91,7 +103,7 @@ function showNative() {
   const p = native();
   if (!p || !timer) return;
   if (timer.endAt && !timer.finished) {
-    p.start({ taskId: timer.taskId, title: timer.title, endAt: timer.endAt, color: currentTheme().hex }).catch(() => {});
+    p.start({ taskId: timer.taskId, title: timer.title, endAt: timer.endAt, duration: timer.duration, color: currentTheme().hex }).catch(() => {});
   } else {
     p.stop().catch(() => {});
   }

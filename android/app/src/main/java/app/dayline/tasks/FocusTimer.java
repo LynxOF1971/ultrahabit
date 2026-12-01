@@ -72,47 +72,24 @@ public class FocusTimer extends BroadcastReceiver {
     }
 
     // Shows the live countdown and sets the alarm for the end.
-    static void start(Context c, String taskId, String title, long endAt, int color) {
+    static void start(Context c, String taskId, String title, long endAt, long duration, int color) {
         channels(c);
         prefs(c).edit()
             .putString("taskId", taskId)
             .putString("title", title)
             .putLong("endAt", endAt)
+            .putLong("duration", duration > 0 ? duration : Math.max(1000, endAt - System.currentTimeMillis()))
             .putBoolean("finished", false)
             .putInt("color", color)
             .apply();
-        NotificationManager nm = c.getSystemService(NotificationManager.class);
-        nm.cancel(ID_ALERT);
+        c.getSystemService(NotificationManager.class).cancel(ID_ALERT);
 
-        long left = endAt - System.currentTimeMillis();
-        String ends = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(endAt));
-        Notification.Builder b = builder(c, CH_LIVE)
-            .setSmallIcon(R.drawable.ic_stat_dayline)
-            .setColor(color)
-            .setContentTitle(title)
-            .setContentText("Focus timer · ends at " + ends)
-            .setSubText("Focus")
-            .setWhen(endAt)
-            .setShowWhen(true)
-            .setUsesChronometer(true)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setCategory(Notification.CATEGORY_STOPWATCH)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(openApp(c, "open", 1))
-            .addAction(new Notification.Action.Builder(null, "Mark done", openApp(c, "done", 2)).build())
-            .addAction(new Notification.Action.Builder(null, "Stop", broadcast(c, ACTION_STOP, 3)).build());
-        if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true);
-        if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(Math.max(1000, left + 1500));
-        if (Build.VERSION.SDK_INT >= 36) {
-            // Ask to be a Live Update (status-bar countdown chip). Same key as
-            // Notification.EXTRA_REQUEST_PROMOTED_ONGOING, which newer SDKs name.
-            Bundle extra = new Bundle();
-            extra.putBoolean("android.requestPromotedOngoing", true);
-            b.addExtras(extra);
-        }
-        nm.notify(ID_LIVE, b.build());
+        // The service keeps the notification counting and draws the island over other apps.
+        Intent svc = new Intent(c, TimerService.class);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(svc);
+        else c.startService(svc);
 
+        // Backup for "Time's up", in case Android stops the service.
         AlarmManager am = c.getSystemService(AlarmManager.class);
         PendingIntent finish = broadcast(c, ACTION_FINISH, 4);
         if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
@@ -122,9 +99,54 @@ public class FocusTimer extends BroadcastReceiver {
         }
     }
 
+    // "24:31" or "1:02:00"
+    static String clock(long ms) {
+        long s = (ms + 999) / 1000, h = s / 3600, m = (s % 3600) / 60, sec = s % 60;
+        return h > 0 ? String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, sec) : String.format(java.util.Locale.US, "%d:%02d", m, sec);
+    }
+
+    // The live countdown notification. The service posts it again every second, so the
+    // time left is always right, whatever the phone does with the built-in counter.
+    static Notification live(Context c) {
+        SharedPreferences p = prefs(c);
+        String title = p.getString("title", "Focus");
+        long endAt = p.getLong("endAt", 0);
+        long left = Math.max(0, endAt - System.currentTimeMillis());
+        long total = Math.max(1, p.getLong("duration", left));
+        int color = left <= 2 * 60 * 1000 ? 0xFFF97316 : p.getInt("color", LIME);
+        String ends = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(endAt));
+        Notification.Builder b = builder(c, CH_LIVE)
+            .setSmallIcon(R.drawable.ic_stat_dayline)
+            .setColor(color)
+            .setContentTitle(clock(left) + " left · " + title)
+            .setContentText("Focus timer · ends at " + ends)
+            .setWhen(endAt)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setProgress(1000, (int) (1000 * (total - left) / total), false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_STOPWATCH)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(openApp(c, "open", 1))
+            .addAction(new Notification.Action.Builder(null, "Mark done", openApp(c, "done", 2)).build())
+            .addAction(new Notification.Action.Builder(null, "Stop", broadcast(c, ACTION_STOP, 3)).build());
+        if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true);
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        if (Build.VERSION.SDK_INT >= 36) {
+            // Ask to be a Live Update (status-bar countdown chip). Same key as
+            // Notification.EXTRA_REQUEST_PROMOTED_ONGOING, which newer SDKs name.
+            Bundle extra = new Bundle();
+            extra.putBoolean("android.requestPromotedOngoing", true);
+            b.addExtras(extra);
+        }
+        return b.build();
+    }
+
     // Removes the countdown, the alarm and the "Time's up" message.
     static void stop(Context c) {
         c.getSystemService(AlarmManager.class).cancel(broadcast(c, ACTION_FINISH, 4));
+        c.stopService(new Intent(c, TimerService.class));
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.cancel(ID_LIVE);
         nm.cancel(ID_ALERT);
@@ -148,12 +170,13 @@ public class FocusTimer extends BroadcastReceiver {
         }
     }
 
-    static void finish(Context c) {
+    static synchronized void finish(Context c) {
         SharedPreferences p = prefs(c);
         String title = p.getString("title", null);
-        if (title == null) return; // stopped meanwhile
+        if (title == null || p.getBoolean("finished", false)) return; // stopped, or already announced
         p.edit().putBoolean("finished", true).apply();
         channels(c);
+        c.stopService(new Intent(c, TimerService.class));
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.cancel(ID_LIVE);
         Notification.Builder b = builder(c, CH_ALERT)

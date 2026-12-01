@@ -17,6 +17,19 @@ public class MainActivity extends BridgeActivity {
         FocusTimer.opened(this, getIntent());
     }
 
+    // While UltraHabit is on screen it draws its own island, so the one over other apps hides.
+    @Override
+    public void onResume() {
+        super.onResume();
+        TimerService.appVisible = true;
+    }
+
+    @Override
+    public void onPause() {
+        TimerService.appVisible = false;
+        super.onPause();
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         // Runs before the app comes back on screen, so js/timer.js sees the button press.

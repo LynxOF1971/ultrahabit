@@ -843,6 +843,16 @@ function renderSettings() {
         : ''
     }
 
+    ${
+      onPhone
+        ? `<section class="panel glass settings">
+      <div class="panel-head"><h2>Timer island</h2><span id="overlay-state"></span></div>
+      <p class="settings-note">Shows a running timer around your selfie camera while you use other apps. Needs "Display over other apps".</p>
+      <div class="btn-row" style="margin-top:12px"><button class="btn secondary" data-act="overlay-settings">Open Android setting</button></div>
+    </section>`
+        : ''
+    }
+
     <section class="panel glass settings">
       <div class="panel-head"><h2>Home-screen widgets</h2><span>Android</span></div>
       <p class="settings-note">Long-press your home screen, tap Widgets, then UltraHabit. Choose from Today, Progress, Habits, Coming up, Rank, Quote and Consistency.</p>
@@ -850,6 +860,10 @@ function renderSettings() {
   `;
 
   if (onPhone) {
+    timer.overlayAllowed().then((ok) => {
+      const el = document.getElementById('overlay-state');
+      if (el) el.textContent = ok ? 'On' : 'Off';
+    });
     notificationPermission().then((perm) => {
       const box = document.getElementById('perm-note');
       if (box && perm === 'denied') {
@@ -1279,6 +1293,8 @@ const actions = {
     toast(`Theme: ${t.name}`);
   },
 
+  'overlay-settings': () => timer.openOverlaySettings(),
+
   'quote-freq': (el) => {
     saveSettings({ quotes: el.dataset.value });
     render();
@@ -1589,9 +1605,52 @@ function showTimerSheet(task) {
     if (b.dataset.timer === 'cancel') return close();
     if (b.dataset.timer === 'start') {
       close();
-      if (timer.hasNotification()) await ensureNotifications().catch(() => false);
+      const canNotify = timer.hasNotification() ? await ensureNotifications().catch(() => false) : true;
       timer.start(task, minutes);
-      toast(`Timer set: ${minutes} min. You've got this.`);
+      if (!canNotify) toast('Timer set. Allow notifications for UltraHabit to see it outside the app.', true);
+      else toast(`Timer set: ${minutes} min. You've got this.`);
+      if (timer.hasNotification()) offerOverlay();
+    }
+  });
+}
+
+// Once: ask to allow "Display over other apps", so the island shows outside UltraHabit too.
+async function offerOverlay() {
+  if (await timer.overlayAllowed()) return;
+  try {
+    if (localStorage.getItem('ultrahabit-overlay-asked')) return;
+    localStorage.setItem('ultrahabit-overlay-asked', '1');
+  } catch {}
+  showOverlaySheet();
+}
+
+function showOverlaySheet() {
+  document.getElementById('overlay-sheet')?.remove();
+  const sheet = document.createElement('div');
+  sheet.id = 'overlay-sheet';
+  sheet.className = 'sheet-backdrop';
+  sheet.innerHTML = `
+    <div class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+      <span class="timer-sheet-icon" aria-hidden="true">${icon.timer}</span>
+      <h2 id="overlay-title">Timer island everywhere</h2>
+      <p class="sheet-notes">Keep the countdown around your selfie camera while you use other apps.</p>
+      <p class="sheet-notes">On the next screen, find UltraHabit and turn on <b>Allow display over other apps</b>, then come back.</p>
+      <div class="sheet-actions">
+        <button class="btn primary block" data-ov="allow">Allow</button>
+        <button class="btn secondary block" data-ov="later">Not now</button>
+      </div>
+    </div>`;
+  document.body.appendChild(sheet);
+  const close = () => {
+    sheet.classList.add('closing');
+    setTimeout(() => sheet.remove(), 280);
+  };
+  sheet.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ov]');
+    if (e.target === sheet || b?.dataset.ov === 'later') return close();
+    if (b?.dataset.ov === 'allow') {
+      close();
+      timer.openOverlaySettings();
     }
   });
 }
@@ -1747,23 +1806,12 @@ timer.onChange((event) => {
 // ───────────────────────── app updates ─────────────────────────
 
 // What to tell the user after a check. `manual` = they tapped "Check for updates".
+// Any update found pops up a card with an Update button, every time the app is opened.
 function showUpdateResult(result, manual = false) {
   if (result.kind === 'apk') return showUpdateSheet(result.apk);
   if (result.kind === 'web') {
-    const key = `dayline-web-${result.web.version}`;
-    let seen = false;
-    try {
-      seen = localStorage.getItem(key) === '1';
-      localStorage.setItem(key, '1');
-    } catch {}
-    if (manual || !seen) {
-      toast(
-        result.ready
-          ? 'An update was downloaded. It will be used next time you open UltraHabit.'
-          : "An update is out, but it couldn't download. Try again later.",
-        !result.ready
-      );
-    }
+    if (result.ready) return showUpdateSheet({ ...result.web, screens: true, bundleId: result.bundleId });
+    if (manual) toast("An update is out, but it couldn't download. Try again later.", true);
     return;
   }
   if (!manual) return;
@@ -1788,7 +1836,7 @@ function showUpdateSheet(apk) {
         <button class="btn primary block" data-update="now">Update now</button>
         <button class="btn secondary block" data-update="later">Later</button>
       </div>
-      <p class="sheet-foot">Your tasks, habits and points stay as they are.</p>
+      <p class="sheet-foot">${apk.screens ? 'Takes a second. ' : ''}Your tasks, habits and points stay as they are.</p>
     </div>`;
   document.body.appendChild(sheet);
   const status = sheet.querySelector('.sheet-status');
@@ -1805,6 +1853,18 @@ function showUpdateSheet(apk) {
     now.textContent = 'Downloading…';
     status.textContent = '';
     bar.hidden = false;
+    if (apk.screens) {
+      // New screens are already downloaded: switch to them now (the app reloads).
+      now.textContent = 'Updating…';
+      try {
+        await updater.applyWebUpdate(apk.bundleId);
+      } catch {
+        now.disabled = false;
+        now.textContent = 'Update now';
+        status.textContent = "Couldn't switch now. It will be used next time you open UltraHabit.";
+      }
+      return;
+    }
     try {
       await updater.installApk(apk, (pct) => {
         bar.firstElementChild.style.width = pct + '%';
@@ -1824,12 +1884,26 @@ function showUpdateSheet(apk) {
   });
 }
 
+// Checks for updates every time UltraHabit is opened or brought back (at most once a minute),
+// and pops up the Update card when there is one.
+let lastUpdateCheck = 0;
+async function checkUpdatesNow() {
+  if (!updater.updatesAvailable() || Date.now() - lastUpdateCheck < 60 * 1000) return;
+  if (document.getElementById('update-sheet')) return; // already showing
+  if (document.querySelector('.streak-intro, .splash')) return void setTimeout(checkUpdatesNow, 700); // after the intro
+  lastUpdateCheck = Date.now();
+  showUpdateResult(await updater.checkForUpdates());
+}
+
 async function startUpdates() {
   if (!updater.updatesAvailable()) return;
   updater.watchInBackground(getSettings().notifications, currentTheme().hex);
   const v = await updater.installedVersion();
   state.versionLabel = `${v.native || ''}${v.web !== v.native ? ` · screens ${v.web}` : ''}`;
-  setTimeout(async () => showUpdateResult(await updater.checkForUpdates()), 2500);
+  setTimeout(checkUpdatesNow, 1200); // just after the loading screen
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkUpdatesNow();
+  });
 }
 
 // ───────────────────────── loading screen ─────────────────────────
