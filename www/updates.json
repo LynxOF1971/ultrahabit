@@ -1,17 +1,17 @@
 {
   "web": {
-    "version": "1.21.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.21.0/web.zip",
-    "checksum": "7fd7e9d64df15fd9a52c10a0331ce04c7f3f9b93ea205a47c46fda98749c30e3",
-    "minNative": 21,
-    "notes": "New: a focus timer on every task (countdown in your notifications) and theme colours in Settings: Lime, Mint, Sky, Lavender, Pink and Pearl.",
-    "date": "2026-12-01T17:26:20.045Z"
+    "version": "1.22.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.22.0/web.zip",
+    "checksum": "793f28256d7e35261290188146b68a574232c257d6581f3e086ee7bac723ba48",
+    "minNative": 22,
+    "notes": "New: you now get an \"Update available\" notification when a new version is out, even with the app closed.",
+    "date": "2026-12-01T17:33:39.015Z"
   },
   "apk": {
-    "versionCode": 21,
-    "version": "1.21.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.21.0/UltraHabit.apk",
-    "notes": "New: a focus timer on every task (countdown in your notifications) and theme colours in Settings: Lime, Mint, Sky, Lavender, Pink and Pearl.",
-    "date": "2026-12-01T17:26:20.045Z"
+    "versionCode": 22,
+    "version": "1.22.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.22.0/UltraHabit.apk",
+    "notes": "New: you now get an \"Update available\" notification when a new version is out, even with the app closed.",
+    "date": "2026-12-01T17:33:39.015Z"
   }
 }
