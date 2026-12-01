@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.20.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.20.0/web.zip",
-    "checksum": "1125040940171de59bea6dae11e504be3b5d517f3f28b2c812a1610aed9689c0",
+    "version": "1.20.1",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.20.1/web.zip",
+    "checksum": "923e48e570e88bca0653083f69e9e84d7a001ba49cd3ac924a7e228febff4d98",
     "minNative": 20,
-    "notes": "Updates now work from inside the app. Up next bar removed.",
-    "date": "2026-12-01T10:16:52.899Z"
+    "notes": "Test update: checks that new screens arrive inside the app.",
+    "date": "2026-12-01T10:21:19.404Z"
   },
   "apk": {
     "versionCode": 20,
