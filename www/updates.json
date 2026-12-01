@@ -1,17 +1,17 @@
 {
   "web": {
-    "version": "1.23.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.23.0/web.zip",
-    "checksum": "e0f3c8c6173ac186c081cc156f5c4f4c5954d478cc384c591aa8e3de3274e65b",
-    "minNative": 23,
-    "notes": "Fixed: the timer countdown now shows in your notifications. The timer island now sits around the selfie camera.",
-    "date": "2026-12-01T17:40:52.178Z"
+    "version": "1.24.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.24.0/web.zip",
+    "checksum": "a5144588f480723f12793d9007db3418ebd71a68d4ff6725ca29e0561a2833fe",
+    "minNative": 24,
+    "notes": "Timer countdown now updates live in your notifications, and the timer island can show around your selfie camera over other apps. Updates now pop up every time you open the app.",
+    "date": "2026-12-01T17:52:33.531Z"
   },
   "apk": {
-    "versionCode": 23,
-    "version": "1.23.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.23.0/UltraHabit.apk",
-    "notes": "Fixed: the timer countdown now shows in your notifications. The timer island now sits around the selfie camera.",
-    "date": "2026-12-01T17:40:52.178Z"
+    "versionCode": 24,
+    "version": "1.24.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.24.0/UltraHabit.apk",
+    "notes": "Timer countdown now updates live in your notifications, and the timer island can show around your selfie camera over other apps. Updates now pop up every time you open the app.",
+    "date": "2026-12-01T17:52:33.531Z"
   }
 }
