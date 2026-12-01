@@ -11,4 +11,8 @@ export const config = {
   EMAIL_DOMAIN: 'users.dayline.app',
   // Where Android visitors download the app. Always points at the newest GitHub Release.
   ANDROID_APK_URL: 'https://github.com/LynxOF1971/ultrahabit/releases/latest/download/UltraHabit.apk',
+  // App updates. The Android app reads this small file from the website (GitHub Pages)
+  // and downloads new versions from the repo's GitHub Releases. scripts/release.mjs keeps it current.
+  UPDATES_URL: 'https://lynxof1971.github.io/ultrahabit/updates.json',
+  UPDATE_FILES: 'https://github.com/LynxOF1971/ultrahabit/releases/download/',
 };

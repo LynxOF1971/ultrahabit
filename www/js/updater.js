@@ -1,11 +1,11 @@
 // App updates for the Android app (DayLine Ultra). Does nothing on the website.
 //
-// The app reads releases/latest.json from your Supabase storage:
+// The app reads updates.json from the website (config.UPDATES_URL, on GitHub Pages):
 // {
-//   "apk": { "versionCode": 10, "version": "1.10.0", "url": ".../releases/apk/10.apk", "notes": "..." },
-//   "web": { "version": "1.10.3", "url": ".../releases/web/1.10.3.zip", "checksum": "<sha256>", "minNative": 10, "notes": "..." }
+//   "apk": { "versionCode": 20, "version": "1.20.0", "url": ".../releases/download/v1.20.0/UltraHabit.apk", "notes": "..." },
+//   "web": { "version": "1.20.1", "url": ".../releases/download/web-1.20.1/web.zip", "checksum": "<sha256>", "minNative": 20, "notes": "..." }
 // }
-// scripts/release.mjs writes it for you.
+// Files come from the repo's GitHub Releases. scripts/release.mjs writes and publishes it.
 //
 //   • web: new screens and features. Downloaded quietly in the background and used
 //     the next time the app is opened. No reinstall. (Capgo updater plugin, manual mode)
@@ -14,15 +14,15 @@
 import { config } from './config.js';
 import { WEB_VERSION } from './version.js';
 
-export const RELEASES = `${config.SUPABASE_URL}/storage/v1/object/public/releases/`;
-const ours = (url) => typeof url === 'string' && url.startsWith(RELEASES);
+export const RELEASES = config.UPDATE_FILES;
+const ours = (url) => typeof url === 'string' && !!RELEASES && url.startsWith(RELEASES);
 
 let plugins;
 function getPlugins() {
   if (plugins !== undefined) return plugins;
   const C = window.Capacitor;
   plugins =
-    config.SUPABASE_URL && C?.isNativePlatform?.() && C.getPlatform?.() === 'android' && C.registerPlugin
+    config.UPDATES_URL && C?.isNativePlatform?.() && C.getPlatform?.() === 'android' && C.registerPlugin
       ? { app: C.registerPlugin('AppUpdate'), live: C.registerPlugin('CapacitorUpdater') }
       : null;
   return plugins;
@@ -72,7 +72,7 @@ export async function checkForUpdates() {
   if (!p) return { kind: 'none' };
   let latest;
   try {
-    const res = await fetch(`${RELEASES}latest.json?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`${config.UPDATES_URL}?t=${Date.now()}`, { cache: 'no-store' });
     if (res.status === 404 || res.status === 400) return { kind: 'none' }; // nothing published yet
     if (!res.ok) return { kind: 'offline' };
     latest = await res.json();
