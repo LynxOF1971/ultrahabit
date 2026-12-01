@@ -1,6 +1,10 @@
 package app.dayline.tasks;
 
 import android.content.SharedPreferences;
+import android.graphics.Rect;
+import android.os.Build;
+import android.view.DisplayCutout;
+import android.view.WindowInsets;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -20,18 +24,58 @@ public class FocusTimerPlugin extends Plugin {
     public void start(PluginCall call) {
         String taskId = call.getString("taskId");
         String title = call.getString("title", "Focus");
-        Double endAt = call.getDouble("endAt");
+        // A time in milliseconds arrives as a whole number (Long), which getDouble ignores,
+        // so read it as any number.
+        Object raw = call.getData().opt("endAt");
+        Long endAt = raw instanceof Number ? ((Number) raw).longValue() : null;
         if (taskId == null || endAt == null) {
             call.reject("Missing taskId or endAt");
             return;
         }
         try {
             int color = Art.parse(call.getString("color"), FocusTimer.LIME);
-            FocusTimer.start(getContext(), taskId, title, endAt.longValue(), color);
+            FocusTimer.start(getContext(), taskId, title, endAt, color);
             call.resolve();
         } catch (Exception e) {
             call.reject(e.getMessage());
         }
+    }
+
+    // Where the selfie camera hole is, in CSS pixels from the top-left of the screen,
+    // so the in-app island can sit around it. { found: false } on phones without one.
+    @PluginMethod
+    public void cutout(PluginCall call) {
+        // Views are measured on the screen's own thread.
+        getActivity().runOnUiThread(() -> call.resolve(measureCutout()));
+    }
+
+    private JSObject measureCutout() {
+        JSObject r = new JSObject();
+        r.put("found", false);
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                WindowInsets insets = getActivity().getWindow().getDecorView().getRootWindowInsets();
+                DisplayCutout dc = insets == null ? null : insets.getDisplayCutout();
+                float d = getContext().getResources().getDisplayMetrics().density;
+                // Where the app's page starts on screen. If Android keeps it below the status
+                // bar, the page can't reach the camera, so the island stays where it is.
+                int[] at = new int[2];
+                getBridge().getWebView().getLocationOnScreen(at);
+                if (dc != null) {
+                    for (Rect b : dc.getBoundingRects()) {
+                        if (b.top > 4 * d || b.width() > 200 * d) continue; // only a hole/notch at the top
+                        if (at[1] > b.top) break;
+                        r.put("found", true);
+                        r.put("x", ((b.left + b.right) / 2f - at[0]) / d);
+                        r.put("y", ((b.top + b.bottom) / 2f - at[1]) / d);
+                        r.put("w", b.width() / d);
+                        r.put("h", b.height() / d);
+                        break;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return r;
     }
 
     @PluginMethod

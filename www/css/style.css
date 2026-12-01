@@ -1233,3 +1233,10 @@ img.avatar.me { box-shadow: 0 0 0 2px var(--green), 0 0 24px rgba(var(--accent-r
   content: ''; width: 12px; height: 7px; border: solid var(--on-green); border-width: 0 0 2.6px 2.6px; transform: translateY(-2px) rotate(-45deg);
 }
 .theme-swatch:active { transform: scale(0.94); transition-duration: 0.12s; }
+
+/* ───────── Island around the selfie camera (Android phones with a hole at the top) ─────────
+   Small: centred on the camera, like a real Dynamic Island. Open: grows down from it,
+   with the content starting below the camera. */
+.island.at-camera { top: max(2px, calc(var(--cam-y) - 20px)); }
+.island.at-camera:not(.open) { left: clamp(80px, var(--cam-x), calc(100vw - 80px)); width: 150px; }
+.island.at-camera.open .island-head { padding-top: calc(var(--cam-h, 24px) + 6px); }

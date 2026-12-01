@@ -1684,6 +1684,19 @@ const island = (() => {
     draw();
   });
 
+  // On Android phones with a selfie camera hole at the top, the island sits around it.
+  async function findCamera() {
+    const spot = await timer.cameraSpot();
+    $el.classList.toggle('at-camera', !!spot.found);
+    if (spot.found) {
+      $el.style.setProperty('--cam-x', `${spot.x}px`);
+      $el.style.setProperty('--cam-y', `${spot.y}px`);
+      $el.style.setProperty('--cam-h', `${spot.h}px`);
+    }
+  }
+  findCamera();
+  window.addEventListener('resize', () => setTimeout(findCamera, 300));
+
   return {
     draw,
     expand(v) {

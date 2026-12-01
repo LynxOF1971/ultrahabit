@@ -41,6 +41,17 @@ function native() {
 }
 export const hasNotification = () => !!native();
 
+// Where the selfie camera hole is (Android app only): { found, x, y, w, h } in CSS pixels.
+export async function cameraSpot() {
+  const p = native();
+  if (!p) return { found: false };
+  try {
+    return await p.cutout();
+  } catch {
+    return { found: false };
+  }
+}
+
 function emit(event) {
   for (const fn of listeners) fn(event, timer);
 }
