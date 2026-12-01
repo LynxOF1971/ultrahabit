@@ -15,7 +15,6 @@ let $view = document.getElementById('view'); // screens draw into a draft copy, 
 const $nav = document.getElementById('nav');
 const $banner = document.getElementById('banner');
 const $toast = document.getElementById('toast');
-const $upnext = document.getElementById('upnext');
 
 const state = {
   store: null,
@@ -399,24 +398,6 @@ function quickTiles(s) {
     ${tile('#past', icon.history, s.past.length, 'Waiting in Past', 'amber')}
     ${tile('#rank', icon.trophy, me ? `#${me.rank}` : '–', 'Rank this week', 'teal')}
   </div>`;
-}
-
-// Floating "Up next" bar: the next unfinished task, finish it in one tap.
-function renderUpNext(r) {
-  const pending = state.user && ['today', 'habits'].includes(r) ? sections().today.filter((t) => !t.done) : [];
-  if (!pending.length) return morph($upnext, '');
-  const i = (state.upNextIndex || 0) % pending.length;
-  const t = pending[i];
-  const total = sections().today.length;
-  morph(
-    $upnext,
-    `<div class="upnext" data-key="upnext">
-      <div class="upnext-art" aria-hidden="true"><b>${total - pending.length}</b><span>/${total}</span></div>
-      <div class="upnext-text"><b>${esc(t.title)}</b><span>Up next · ${pending.length} left</span></div>
-      <button class="upnext-done" data-act="finish-next" data-id="${esc(t.id)}" aria-label="Finish ${esc(t.title)}">${icon.check}</button>
-      ${pending.length > 1 ? `<button class="upnext-skip" data-act="skip-next" aria-label="Show another task">${icon.skip}</button>` : ''}
-    </div>`
-  );
 }
 
 function tabs(active, s) {
@@ -1106,14 +1087,12 @@ function drawScreen() {
   }
   if (!state.user) {
     $nav.hidden = true;
-    morph($upnext, '');
     location.hash === '#signup' ? renderSignUp() : renderSignIn();
     return;
   }
   const r = route();
   $nav.hidden = false;
   renderNav(r);
-  renderUpNext(r);
   ({
     today: renderToday,
     past: renderPast,
@@ -1252,20 +1231,6 @@ const actions = {
     const input = document.getElementById('newtask');
     input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     input?.focus({ preventScroll: true });
-  },
-
-  'finish-next': (el) =>
-    run(async () => {
-      const task = state.tasks.find((t) => t.id === el.dataset.id);
-      if (!task) return;
-      replaceTask(await state.store.updateTask(task.id, { done: true }));
-      const left = sections().today.filter((t) => !t.done).length;
-      toast(left ? `Done. ${left} to go.` : 'Everything done today. Great work!');
-    }),
-
-  'skip-next': () => {
-    state.upNextIndex = (state.upNextIndex || 0) + 1;
-    render();
   },
 
   'check-update': async (el) => {
