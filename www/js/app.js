@@ -3,7 +3,11 @@ import { config } from './config.js';
 import * as D from './dates.js';
 import { RULES, summarize, countsFromTasks, scoreDays } from './scoring.js';
 import { updateWidget } from './widget.js';
-import { syncReminders, notificationsAvailable, notificationPermission, sendTestNotification } from './notify.js';
+import { syncReminders, notificationsAvailable, notificationPermission, sendTestNotification, ensureNotifications } from './notify.js';
+import * as timer from './timer.js';
+import { THEMES, currentTheme, setTheme, applyTheme } from './theme.js';
+
+applyTheme();
 import { getSettings, saveSettings } from './settings.js';
 import { randomQuote } from './quotes.js';
 import * as motion from './motion.js';
@@ -59,6 +63,10 @@ const icon = {
   calendar: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>', 'width="26" height="26"'),
   history: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>', 'width="26" height="26"'),
   skip: svg('<path d="M6 5l9 7-9 7z"/><path d="M18 5v14"/>', 'width="20" height="20" stroke-width="2.4"'),
+  timer: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5M12 2.5V5"/>', 'width="19" height="19"'),
+  pause: svg('<path d="M9 6v12M15 6v12"/>', 'width="20" height="20" stroke-width="2.6"'),
+  play: svg('<path d="M8 5.5v13l10.5-6.5z"/>', 'width="20" height="20" stroke-width="2.2"'),
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 'width="18" height="18" stroke-width="2.4"'),
   bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', 'width="18" height="18"'),
 };
 
@@ -263,14 +271,16 @@ function heroCard(s, me) {
   }
   const pct = total ? Math.round((done / total) * 100) : 0;
   return `<section class="hero" data-key="hero">
-    <span class="hero-badge">${icon.bolt}${esc(badge)}</span>
+    <div class="hero-top">
+      <span class="hero-badge">${icon.bolt}${esc(badge)}</span>
+      <span class="hero-pts ${me.todayPoints < 0 ? 'neg' : ''}">${signed(me.todayPoints)} pts</span>
+    </div>
     <h2 class="hero-title">${esc(title)}</h2>
     <p class="hero-sub">${esc(sub)}</p>
     <div class="hero-row">
       ${button}
-      <span class="hero-pts ${me.todayPoints < 0 ? 'neg' : ''}">${signed(me.todayPoints)} pts</span>
+      <div class="bar hero-bar" role="progressbar" aria-label="Today's progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="bar-fill" data-bar="today" style="width:${pct}%"></div></div>
     </div>
-    <div class="bar hero-bar" role="progressbar" aria-label="Today's progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="bar-fill" data-bar="today" style="width:${pct}%"></div></div>
   </section>`;
 }
 
@@ -386,20 +396,6 @@ function consistencyPanel(id) {
 }
 
 // Big rounded shortcut tiles.
-function quickTiles(s) {
-  const habitsDone = state.habits.filter((h) => habitValue(h.id, state.today) >= (h.target || 1)).length;
-  const me = leaderboard('week').find((r) => r.username === state.user.username);
-  const tile = (href, ic, big, label, cls = '') =>
-    `<a class="tile ${cls}" href="${href}" data-key="tile-${href.slice(1)}"><span class="tile-icon">${ic}</span><b>${big}</b><span>${label}</span></a>`;
-  return `<div class="section-head"><h2>Quick access</h2></div>
-  <div class="tiles">
-    ${tile('#habits', icon.habit, `${habitsDone}/${state.habits.length}`, 'Habits today')}
-    ${tile('#future', icon.calendar, s.future.length, 'Planned ahead', 'teal')}
-    ${tile('#past', icon.history, s.past.length, 'Waiting in Past', 'amber')}
-    ${tile('#rank', icon.trophy, me ? `#${me.rank}` : '–', 'Rank this week', 'teal')}
-  </div>`;
-}
-
 function tabs(active, s) {
   const tab = (id, label, n, cls) =>
     `<a class="tab" href="#${id}" ${active === id ? 'aria-current="page"' : ''}>${label} <span class="count ${cls}">${n}</span></a>`;
@@ -432,11 +428,19 @@ function taskItem(t) {
     badge = `<span class="badge teal">From Future · set on ${esc(D.shortDate(createdDay(t)))}</span>`;
   }
   const canDelete = !t.done && isFresh(t);
-  return `<li class="task ${t.done ? 'is-done' : ''}" data-key="task-${esc(t.id)}">
+  const timed = timer.current()?.taskId === t.id;
+  const timerBtn =
+    t.done || t.due_date !== state.today
+      ? ''
+      : timed
+        ? `<button class="timer-chip ${timer.isPaused() ? 'paused' : timer.isUrgent() ? 'urgent' : ''}" data-act="timer-island" data-timer-chip aria-label="Timer for ${esc(t.title)}">${icon.timer}<span>${timer.format(timer.remaining())}</span></button>`
+        : `<button class="btn-ghost-icon timer-btn" data-act="timer-open" data-id="${esc(t.id)}" aria-label="Set a timer for ${esc(t.title)}" title="Focus timer">${icon.timer}</button>`;
+  return `<li class="task ${t.done ? 'is-done' : ''} ${timed ? 'is-timed' : ''}" data-key="task-${esc(t.id)}">
     <label class="task-main">
       <input type="checkbox" data-act="toggle" data-id="${esc(t.id)}" ${t.done ? 'checked' : ''}>
       <span class="task-text"><span class="task-title"><span class="strike">${esc(t.title)}</span></span>${badge}</span>
     </label>
+    ${timerBtn}
     ${canDelete ? `<button class="btn-ghost-icon" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}" title="You can delete a task for 15 minutes after adding it">${icon.trash}</button>` : ''}
   </li>`;
 }
@@ -467,7 +471,6 @@ function renderToday() {
         : `<p class="empty">A fresh day. Add what you want to get done, or plan ahead in Future.</p>`
     }
     <p class="hint">${icon.clock} Anything unchecked moves to Past at midnight.</p>
-    ${quickTiles(s)}
   `;
 }
 
@@ -794,6 +797,17 @@ function renderSettings() {
     }
 
     <section class="panel glass settings">
+      <div class="panel-head"><h2>Theme colour</h2><span>${esc(currentTheme().name)}</span></div>
+      <p class="settings-note">Red and orange stay for streaks, timers and alerts, so they aren't in the list.</p>
+      <div class="themes" role="radiogroup" aria-label="Theme colour">
+        ${THEMES.map(
+          (t) => `<button type="button" class="theme-swatch" role="radio" data-act="theme" data-theme="${t.id}" aria-checked="${currentTheme().id === t.id}" style="--sw:${t.hex}">
+            <span class="theme-dot"></span><small>${esc(t.name)}</small></button>`
+        ).join('')}
+      </div>
+    </section>
+
+    <section class="panel glass settings">
       <div class="panel-head"><h2>Notifications</h2></div>
       ${row('notifications', 'Allow notifications', 'Turn every UltraHabit reminder on or off', !onPhone)}
       ${row('morning', 'Morning plan · 7:00', "Invites you to write down today's tasks", off)}
@@ -1035,6 +1049,7 @@ function syncWidget() {
     upcoming: sections().future.slice(0, 8).map((t) => ({ title: t.title, date: t.due_date })),
     rank: widgetRank(),
     graph: widgetGraph(),
+    accent: currentTheme().hex,
   });
 }
 
@@ -1077,6 +1092,7 @@ function render() {
     $view = page;
   }
   motion.update(page, draft, state.user ? route() : location.hash === '#signup' ? 'signup' : 'signin');
+  island.draw();
 }
 
 function drawScreen() {
@@ -1141,31 +1157,45 @@ async function run(fn) {
   render();
 }
 
+// Ticks a task on or off. Used by the checkbox and by the timer's "Mark done".
+async function setDone(task, checked) {
+  if (checked) timer.forget(task.id);
+  let patch = { done: checked };
+  if (checked && task.due_date > state.today) {
+    // Finished a Future task early: it moves to today and counts today.
+    patch = { done: true, due_date: state.today, moved_from: task.due_date };
+  } else if (!checked && task.moved_from && task.moved_from > task.due_date) {
+    // Un-ticked an early finish: send it back to its planned day.
+    patch = { done: false, due_date: task.moved_from, moved_from: null };
+  }
+  motion.mark(`task-${task.id}`, checked ? 'just-done' : 'just-undone');
+  replaceTask(await state.store.updateTask(task.id, patch));
+  if (patch.moved_from) toast('Finished early. It counts for today.');
+  const today = sections().today;
+  if (checked && today.length > 1 && today.every((x) => x.done)) {
+    motion.mark('progress-today', 'celebrate');
+    toast('Everything done today. Great work!');
+  }
+}
+
 const actions = {
   toggle: (el) =>
     run(async () => {
       const task = state.tasks.find((t) => t.id === el.dataset.id);
-      let patch = { done: el.checked };
-      if (el.checked && task.due_date > state.today) {
-        // Finished a Future task early: it moves to today and counts today.
-        patch = { done: true, due_date: state.today, moved_from: task.due_date };
-      } else if (!el.checked && task.moved_from && task.moved_from > task.due_date) {
-        // Un-ticked an early finish: send it back to its planned day.
-        patch = { done: false, due_date: task.moved_from, moved_from: null };
-      }
-      motion.mark(`task-${task.id}`, el.checked ? 'just-done' : 'just-undone');
-      replaceTask(await state.store.updateTask(task.id, patch));
-      if (patch.moved_from) toast('Finished early. It counts for today.');
-      const today = sections().today;
-      if (el.checked && today.length > 1 && today.every((x) => x.done)) {
-        motion.mark('progress-today', 'celebrate');
-        toast('Everything done today. Great work!');
-      }
+      await setDone(task, el.checked);
     }),
+
+  'timer-open': (el) => {
+    const task = state.tasks.find((t) => t.id === el.dataset.id);
+    if (task) showTimerSheet(task);
+  },
+
+  'timer-island': () => island.expand(true),
 
   delete: (el) =>
     run(async () => {
       await state.store.deleteTask(el.dataset.id);
+      timer.forget(el.dataset.id);
       await motion.leave(el.closest('[data-key]'));
       state.tasks = state.tasks.filter((t) => t.id !== el.dataset.id);
     }),
@@ -1181,6 +1211,7 @@ const actions = {
   drop: (el) =>
     run(async () => {
       await motion.leave(el.closest('[data-key]'));
+      timer.forget(el.dataset.id);
       replaceTask(await state.store.updateTask(el.dataset.id, { dropped: true }));
       toast('Let go.');
     }),
@@ -1242,6 +1273,12 @@ const actions = {
     showUpdateResult(result, true);
   },
 
+  theme: (el) => {
+    const t = setTheme(el.dataset.theme);
+    render(); // also tells the widgets
+    toast(`Theme: ${t.name}`);
+  },
+
   'quote-freq': (el) => {
     saveSettings({ quotes: el.dataset.value });
     render();
@@ -1255,6 +1292,7 @@ const actions = {
   signout: () =>
     run(async () => {
       await state.store.signOut();
+      timer.stop();
       state.user = null;
       state.tasks = [];
       state.habits = [];
@@ -1454,7 +1492,7 @@ async function refresh() {
   if (dayChanged || document.visibilityState === 'visible') render();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') refresh();
+  if (document.visibilityState === 'visible') refresh().then(timerButtonsPressed);
 });
 setInterval(() => {
   if (D.today() !== state.today) refresh();
@@ -1494,6 +1532,201 @@ function watchConnection() {
   });
   showConnection();
 }
+
+// ───────────────────────── task timer ─────────────────────────
+
+// "How long?" sheet for a task.
+function showTimerSheet(task) {
+  document.getElementById('timer-sheet')?.remove();
+  let minutes = 25;
+  const sheet = document.createElement('div');
+  sheet.id = 'timer-sheet';
+  sheet.className = 'sheet-backdrop';
+  const other = timer.current() && timer.current().taskId !== task.id ? timer.current() : null;
+  sheet.innerHTML = `
+    <div class="sheet glass timer-sheet" role="dialog" aria-modal="true" aria-labelledby="timer-title">
+      <span class="timer-sheet-icon" aria-hidden="true">${icon.timer}</span>
+      <h2 id="timer-title">Focus timer</h2>
+      <p class="timer-sheet-task">${esc(task.title)}</p>
+      <div class="timer-dial">
+        <button type="button" class="step" data-min="-5" aria-label="5 minutes less">${icon.minus}</button>
+        <output aria-live="polite"><b></b><small>min</small></output>
+        <button type="button" class="step plus" data-min="5" aria-label="5 minutes more">${icon.plusSm}</button>
+      </div>
+      <div class="timer-presets">
+        ${timer.PRESETS.map((m) => `<button type="button" class="chip-btn" data-preset="${m}">${m}m</button>`).join('')}
+      </div>
+      <p class="sheet-foot">${
+        timer.hasNotification()
+          ? 'The countdown also shows in your notifications, and you get a ping when time is up.'
+          : 'The countdown shows at the top of the app. Keep UltraHabit open to get the ping when time is up.'
+      }${other ? `<br>This replaces the timer on “${esc(other.title)}”.` : ''}</p>
+      <div class="sheet-actions">
+        <button class="btn primary block" data-timer="start">${icon.play}Start</button>
+        <button class="btn secondary block" data-timer="cancel">Cancel</button>
+      </div>
+    </div>`;
+  document.body.appendChild(sheet);
+  const out = sheet.querySelector('output b');
+  const show = () => {
+    out.textContent = minutes;
+    sheet.querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.preset) === minutes)));
+    sheet.querySelector('[data-min="-5"]').disabled = minutes <= 5;
+  };
+  show();
+  const close = () => {
+    sheet.classList.add('closing');
+    setTimeout(() => sheet.remove(), 280);
+  };
+  sheet.addEventListener('click', async (e) => {
+    if (e.target === sheet) return close();
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.min) minutes = Math.min(240, Math.max(5, minutes + Number(b.dataset.min)));
+    if (b.dataset.preset) minutes = Number(b.dataset.preset);
+    if (b.dataset.min || b.dataset.preset) return show();
+    if (b.dataset.timer === 'cancel') return close();
+    if (b.dataset.timer === 'start') {
+      close();
+      if (timer.hasNotification()) await ensureNotifications().catch(() => false);
+      timer.start(task, minutes);
+      toast(`Timer set: ${minutes} min. You've got this.`);
+    }
+  });
+}
+
+// The black island at the top of the screen while a timer runs. Tap it to open it.
+const island = (() => {
+  const $el = document.getElementById('island');
+  let open = false;
+  const R = 15;
+  const C = 2 * Math.PI * R;
+  // Full ring at the start, empties as time runs out. p = how much time has gone.
+  const ring = (p) =>
+    `<svg class="island-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="${R}" class="track"/><circle cx="18" cy="18" r="${R}" class="fill" stroke-dasharray="${C}" stroke-dashoffset="${C * p}"/></svg>`;
+
+  function draw() {
+    const t = timer.current();
+    if (!t || !state.user) {
+      if (!$el.hidden) {
+        $el.classList.add('leaving');
+        setTimeout(() => {
+          $el.hidden = true;
+          $el.classList.remove('leaving', 'open', 'ended');
+          $el.innerHTML = '';
+        }, 320);
+      }
+      open = false;
+      return;
+    }
+    const ended = t.finished;
+    const paused = timer.isPaused();
+    const left = timer.remaining();
+    const time = ended ? "Time's up" : timer.format(left);
+    $el.classList.toggle('open', open);
+    $el.classList.toggle('ended', ended);
+    $el.classList.toggle('paused', paused);
+    $el.classList.toggle('urgent', !ended && !paused && left <= timer.URGENT);
+    if ($el.hidden) {
+      $el.hidden = false;
+      $el.classList.remove('leaving');
+    }
+    // Only the numbers change every second; the rest is redrawn when something happens.
+    const key = `${open}|${ended}|${paused}|${t.taskId}|${t.title}`;
+    if ($el.dataset.key === key) {
+      $el.querySelector('.island-time').textContent = time;
+      $el.querySelector('.island-ring .fill')?.setAttribute('stroke-dashoffset', String(C * timer.progress()));
+      return;
+    }
+    $el.dataset.key = key;
+    $el.innerHTML = open
+      ? `<div class="island-head">
+           ${ring(timer.progress())}
+           <div class="island-info"><span class="island-label">${ended ? 'Did you finish it?' : paused ? 'Paused' : 'Focus'}</span><span class="island-task">${esc(t.title)}</span></div>
+           <button class="island-x" data-island="close" aria-label="Make the timer small">${icon.close}</button>
+         </div>
+         <div class="island-time big" role="timer">${time}</div>
+         <div class="island-actions">
+           ${
+             ended
+               ? `<button class="island-btn" data-island="more">+5 min</button>
+                  <button class="island-btn" data-island="stop">Not yet</button>`
+               : `<button class="island-btn round" data-island="${paused ? 'resume' : 'pause'}" aria-label="${paused ? 'Resume' : 'Pause'}">${paused ? icon.play : icon.pause}</button>
+                  <button class="island-btn" data-island="more">+5 min</button>
+                  <button class="island-btn" data-island="stop">Stop</button>`
+           }
+           <button class="island-btn done" data-island="done">${icon.check}Done</button>
+         </div>`
+      : `<button class="island-pill" data-island="open" aria-label="Timer for ${esc(t.title)}: ${time}">
+           ${ring(timer.progress())}<span class="island-time">${time}</span>
+         </button>`;
+  }
+
+  $el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-island]');
+    if (!b) return;
+    const t = timer.current();
+    const what = b.dataset.island;
+    if (what === 'open') open = true;
+    if (what === 'close') open = false;
+    if (what === 'pause') timer.pause();
+    if (what === 'resume') timer.resume();
+    if (what === 'more') timer.addMinutes(5);
+    if (what === 'stop') {
+      timer.stop();
+      toast('Timer stopped.');
+    }
+    if (what === 'done' && t) {
+      open = false;
+      await finishTimedTask(t.taskId);
+    }
+    draw();
+  });
+
+  return {
+    draw,
+    expand(v) {
+      open = v;
+      draw();
+    },
+  };
+})();
+
+// Ticks the task the timer was for.
+async function finishTimedTask(taskId) {
+  timer.forget(taskId);
+  const task = state.tasks.find((x) => x.id === taskId);
+  if (!task) return;
+  if (!task.done) {
+    await run(() => setDone(task, true));
+    toast(`Done: ${task.title}`);
+  }
+}
+
+// Buttons pressed in the Android notification while the app was in the background.
+async function timerButtonsPressed() {
+  const { action, taskId } = await timer.readNotificationButtons();
+  if (action === 'done' && taskId && state.user) await finishTimedTask(taskId);
+  island.draw();
+}
+
+timer.onChange((event) => {
+  island.draw();
+  if (event === 'tick') {
+    // Just the little countdown on the task, no full redraw.
+    const chip = document.querySelector('[data-timer-chip]');
+    if (chip) {
+      chip.lastElementChild.textContent = timer.format(timer.remaining());
+      chip.classList.toggle('urgent', timer.isUrgent());
+    }
+    return;
+  }
+  if (event === 'finished') {
+    island.expand(true);
+    toast("Time's up! Did you finish it?");
+  }
+  if (state.user) render();
+});
 
 // ───────────────────────── start ─────────────────────────
 
@@ -1697,6 +1930,8 @@ async function start() {
     hideSplash();
   }
   startUpdates();
+  timer.resumeOnLaunch();
+  timerButtonsPressed();
   if (state.user) {
     // Also feeds the Rank widget, so load it whatever screen is open.
     await loadBoard();

@@ -22,8 +22,19 @@ import android.text.TextUtils;
 // Every widget draws itself into one of these and shows it as a picture.
 final class Art {
     static final int LIME = 0xFFB8F35A, TEAL = 0xFF2BB6A3, BLUE = 0xFF3B82F6, ORANGE = 0xFFF97316,
-        GREEN = 0xFF4ADE80, NEON = 0xFF6CFF3F, WHITE = 0xFFF2F5F3,
+        GREEN = 0xFF4ADE80, NEON = 0xFF6CFF3F, WHITE = 0xFFECF3EE,
         MUTED = 0x8CECF3EE, FAINT = 0x52ECF3EE, SOFT = 0xD9ECF3EE;
+    // The theme colour picked in the app's Settings (lime unless changed). Set by BaseWidget.load.
+    static int ACCENT = LIME;
+
+    static int parse(String hex, int fallback) {
+        try {
+            return hex == null || hex.isEmpty() ? fallback : Color.parseColor(hex);
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
     static final Typeface THIN = Typeface.create("sans-serif-thin", Typeface.NORMAL);
     static final Typeface LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL);
     static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);

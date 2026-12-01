@@ -17,12 +17,12 @@ public class DaylineWidget extends BaseWidget {
         boolean f = fresh(s, today);
         int done = f ? s.optInt("done", 0) : 0, total = f ? s.optInt("total", 0) : 0, points = f ? s.optInt("points", 0) : 0;
         float p = total > 0 ? (float) done / total : 0;
-        a.card(Art.LIME, 0.35f + 0.65f * p, 0);
+        a.card(Art.ACCENT, 0.35f + 0.65f * p, 0);
         if (!signedIn(s)) { a.message("Open UltraHabit to sign in"); return; }
 
         a.text("today", pad, pad + 10 * dp, 13, Art.MUTED, Art.LIGHT);
         a.text(new SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(new Date()), pad, pad + 26 * dp, 11, Art.FAINT, Art.LIGHT);
-        a.pill((points > 0 ? "+" : "") + points + " pts", a.w - pad, pad - 4 * dp, 11, Art.LIME, 0x14FFFFFF);
+        a.pill((points > 0 ? "+" : "") + points + " pts", a.w - pad, pad - 4 * dp, 11, Art.ACCENT, 0x14FFFFFF);
 
         float big = a.h * 0.44f / dp, base = a.h - pad + 2 * dp;
         float bw = a.text(String.valueOf(done), pad - 3 * dp, base, big, Art.WHITE, Art.THIN);

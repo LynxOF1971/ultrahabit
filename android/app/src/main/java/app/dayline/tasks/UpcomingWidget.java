@@ -23,7 +23,7 @@ public class UpcomingWidget extends BaseWidget {
                 if (date.compareTo(today) <= 0) continue; // today or past: not "coming up"
                 if (count < 4) {
                     float y = pad + 12 * dp + count * 25 * dp;
-                    a.pill(dayLabel(date), a.w - pad, y - 12 * dp, 9.5f, 0xFF9DF0E0, 0x2E2BB6A3);
+                    a.pill(dayLabel(date), a.w - pad, y - 12 * dp, 9.5f, 0xFF5EEAD4, 0x2E2BB6A3);
                     a.text(t.optString("title"), colX, y, 12.5f, Art.SOFT, Art.LIGHT, -1, colW - 70 * dp);
                 }
                 count++;

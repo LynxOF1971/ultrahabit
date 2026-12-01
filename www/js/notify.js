@@ -13,6 +13,7 @@
 
 import { DEFAULT_SETTINGS } from './settings.js';
 import { QUOTES } from './quotes.js';
+import { currentTheme } from './theme.js';
 
 export const HOURS = { morning: 7, first: 8, last: 22, final: 23 };
 export const QUOTE_TIMES = { off: [], once: [[9, 30]], three: [[9, 30], [14, 30], [19, 30]] };
@@ -174,7 +175,7 @@ export async function syncReminders({ signedIn, today, tomorrow, tasks, settings
       .filter((t) => t.due_date === d && !t.dropped)
       .map((t) => ({ title: t.title, done: !!t.done }));
   }
-  const key = JSON.stringify({ signedIn, today, tasksByDay, settings });
+  const key = JSON.stringify({ signedIn, today, tasksByDay, settings, color: currentTheme().hex });
   if (key === lastKey) return; // nothing changed since the last plan
   lastKey = key;
 
@@ -192,7 +193,7 @@ export async function syncReminders({ signedIn, today, tomorrow, tasks, settings
         largeBody: n.body,
         channelId: n.channelId,
         smallIcon: 'ic_stat_dayline',
-        iconColor: n.red ? '#EF4444' : '#B8F35A',
+        iconColor: n.red ? '#EF4444' : currentTheme().hex,
         schedule: { at: n.at, allowWhileIdle: true },
       })),
     });
@@ -225,8 +226,8 @@ export async function sendTestNotification(kind = 'task') {
   const q = QUOTES[Math.floor(Math.random() * QUOTES.length)];
   const n =
     kind === 'quote'
-      ? { channelId: 'dayline-quotes', title: 'Quote for you ✨', body: `“${q.text}” — ${q.author}`, color: '#B8F35A' }
-      : { channelId: 'dayline-reminders', title: 'Pending · test', body: 'This is how a task reminder looks', color: '#B8F35A' };
+      ? { channelId: 'dayline-quotes', title: 'Quote for you ✨', body: `“${q.text}” — ${q.author}`, color: currentTheme().hex }
+      : { channelId: 'dayline-reminders', title: 'Pending · test', body: 'This is how a task reminder looks', color: currentTheme().hex };
   await p.schedule({
     notifications: [
       {
@@ -242,4 +243,10 @@ export async function sendTestNotification(kind = 'task') {
     ],
   });
   return true;
+}
+
+// Asks for notification permission (and sets up the channels). Used by the task timer.
+export async function ensureNotifications() {
+  const p = getPlugin();
+  return p ? setup(p) : false;
 }

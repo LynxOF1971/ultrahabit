@@ -84,8 +84,8 @@ export function chartSvg({ mine, top = null, live = null, id = 'c' }) {
         <stop offset="0" stop-color="#f6c7c4"/>
         <stop offset="0.38" stop-color="#3b82f6"/>
         <stop offset="0.62" stop-color="#2bb6a3"/>
-        <stop offset="0.85" stop-color="#b8f35a"/>
-        <stop offset="1" stop-color="#f4f87a"/>
+        <stop offset="0.85" style="stop-color:var(--green)"/>
+        <stop offset="1" style="stop-color:var(--accent-hi)"/>
       </linearGradient>
       <linearGradient id="${id}-fade" x1="0" x2="0" y1="0" y2="1">
         <stop offset="0" stop-color="#fff" stop-opacity="0.75"/>

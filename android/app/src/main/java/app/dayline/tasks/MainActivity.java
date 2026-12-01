@@ -1,5 +1,6 @@
 package app.dayline.tasks;
 
+import android.content.Intent;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 
@@ -10,6 +11,16 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WidgetPlugin.class);
         // Lets the app download and install a newer APK.
         registerPlugin(AppUpdatePlugin.class);
+        // The task timer's live countdown notification.
+        registerPlugin(FocusTimerPlugin.class);
         super.onCreate(savedInstanceState);
+        FocusTimer.opened(this, getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        // Runs before the app comes back on screen, so js/timer.js sees the button press.
+        FocusTimer.opened(this, intent);
+        super.onNewIntent(intent);
     }
 }

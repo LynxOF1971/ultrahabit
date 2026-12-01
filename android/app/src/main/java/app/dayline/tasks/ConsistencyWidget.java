@@ -16,7 +16,7 @@ public class ConsistencyWidget extends BaseWidget {
         float dp = a.dp, pad = 20 * dp;
         JSONObject g = signedIn(s) ? s.optJSONObject("graph") : null;
         float[] mine = g == null ? null : nums(g.optJSONArray("mine"));
-        a.card(Art.NEON, 0.85f, 0);
+        a.card(Art.ACCENT, 0.85f, 0);
         if (!signedIn(s)) { a.message("Open UltraHabit to sign in"); return; }
         if (mine == null || mine.length < 2) { a.message("Finish a few tasks to see your curve"); return; }
         float[] top = nums(g.optJSONArray("top"));
@@ -38,7 +38,7 @@ public class ConsistencyWidget extends BaseWidget {
             Paint grey = new Paint(Paint.ANTI_ALIAS_FLAG);
             grey.setStyle(Paint.Style.STROKE);
             grey.setStrokeWidth(1.4f * dp);
-            grey.setColor(0x73C8CDCB);
+            grey.setColor(0x73B9BFBC);
             grey.setPathEffect(new DashPathEffect(new float[] { 4 * dp, 5 * dp }, 0));
             a.c.drawPath(Art.monotone(tp), grey);
         }
@@ -50,9 +50,9 @@ public class ConsistencyWidget extends BaseWidget {
             if (i < 0 || i >= mine.length) continue;
             a.line(pts[i][0], pts[i][1], pts[i][0], a.h * 0.66f, 0x386CFF3F, 1, false);
         }
-        a.glowStroke(Art.monotone(pts), Art.NEON, 2.6f, 8);
-        for (int i : marks) if (i >= 0 && i < mine.length && i != peak) a.glowDot(pts[i][0], pts[i][1], 3.2f, Art.NEON);
-        a.glowDot(pts[peak][0], pts[peak][1], 7, 0xFFE9FFD9);
+        a.glowStroke(Art.monotone(pts), Art.ACCENT, 2.6f, 8);
+        for (int i : marks) if (i >= 0 && i < mine.length && i != peak) a.glowDot(pts[i][0], pts[i][1], 3.2f, Art.ACCENT);
+        a.glowDot(pts[peak][0], pts[peak][1], 7, 0xFFFFFFFF);
 
         float base = a.h - 16 * dp;
         float bw = a.text(String.valueOf(g.optInt("avg", 0)), pad - 2 * dp, base, 44, Art.WHITE, Art.THIN);
@@ -63,7 +63,7 @@ public class ConsistencyWidget extends BaseWidget {
             for (float v : top) sum += v;
             String label = "@" + topName + " " + Math.round(sum / top.length);
             float tw = a.text(label, a.w - pad, base - 1 * dp, 11, 0xB3ECF3EE, Art.LIGHT, 1, a.w * 0.4f);
-            a.line(a.w - pad - tw - 22 * dp, base - 5 * dp, a.w - pad - tw - 6 * dp, base - 5 * dp, 0x99C8CDCB, 1.4f, true);
+            a.line(a.w - pad - tw - 22 * dp, base - 5 * dp, a.w - pad - tw - 6 * dp, base - 5 * dp, 0x99B9BFBC, 1.4f, true);
         }
     }
 

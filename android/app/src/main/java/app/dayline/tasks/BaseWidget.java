@@ -62,7 +62,7 @@ public abstract class BaseWidget extends AppWidgetProvider {
         try {
             paint(ctx, s, today, a);
         } catch (Exception e) {
-            a.card(Art.LIME, 0.4f, 0);
+            a.card(Art.ACCENT, 0.4f, 0);
             a.message("Open UltraHabit");
         }
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_canvas);
@@ -101,7 +101,9 @@ public abstract class BaseWidget extends AppWidgetProvider {
     static JSONObject load(Context ctx) {
         try {
             String raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null);
-            return raw == null ? null : new JSONObject(raw);
+            JSONObject s = raw == null ? null : new JSONObject(raw);
+            Art.ACCENT = Art.parse(s == null ? null : s.optString("accent", null), Art.LIME);
+            return s;
         } catch (Exception e) {
             return null;
         }

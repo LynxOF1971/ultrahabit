@@ -19,7 +19,7 @@ public class ProgressWidget extends BaseWidget {
         boolean f = fresh(s, today);
         int done = f ? s.optInt("done", 0) : 0, total = f ? s.optInt("total", 0) : 0;
         float p = total > 0 ? (float) done / total : 0;
-        a.card(Art.LIME, 0.4f + 0.6f * p, 0);
+        a.card(Art.ACCENT, 0.4f + 0.6f * p, 0);
         if (!signedIn(s)) { a.message("Sign in"); return; }
 
         float cx = a.w / 2f, cy = a.h * 0.56f, R = Math.min(a.w, a.h) * 0.36f;
@@ -41,7 +41,7 @@ public class ProgressWidget extends BaseWidget {
         track.setColor(0x14FFFFFF);
         a.c.drawArc(oval, start, sweep, false, track);
         if (p > 0) {
-            Shader grad = new LinearGradient(cx - R, 0, cx + R, 0, Art.TEAL, Art.LIME, Shader.TileMode.CLAMP);
+            Shader grad = new LinearGradient(cx - R, 0, cx + R, 0, Art.TEAL, Art.ACCENT, Shader.TileMode.CLAMP);
             Paint glow = new Paint(track);
             glow.setShader(grad);
             glow.setStrokeWidth(10 * dp);
