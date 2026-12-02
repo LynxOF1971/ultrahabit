@@ -1,18 +1,18 @@
 {
   "web": {
-    "version": "1.27.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.27.0/web.zip",
-    "checksum": "3c4ddb94c97bad6a82efa7beafba23355ffc7e028ebfb983496e53a033a55272",
-    "minNative": 27,
-    "notes": "Fixes app updates, the timer notification and the camera island inside the Android app. Install this one by hand once: after it, every new version pops up by itself.",
-    "date": "2026-12-02T12:58:14.705Z"
+    "version": "1.28.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.28.0/web.zip",
+    "checksum": "d3482aeb2ab39b217a508e18cdecec8d75fa38b787cb778a10f60a67c2664d60",
+    "minNative": 28,
+    "notes": "New Habits screen: one compact line per habit with its own icon and colour. Pomodoro focus timer for study. Gym plan for muscle gain, fat loss or cardio with a weekly routine, a guide for every exercise, rest timer and workout reminders. The timer island inside the app can be tapped again.",
+    "date": "2026-12-02T14:11:07.531Z"
   },
   "apk": {
-    "versionCode": 27,
-    "version": "1.27.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.27.0/UltraHabit.apk",
-    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.27.0/UltraHabit-1.27.0.apk",
-    "notes": "Fixes app updates, the timer notification and the camera island inside the Android app. Install this one by hand once: after it, every new version pops up by itself.",
-    "date": "2026-12-02T12:58:14.705Z"
+    "versionCode": 28,
+    "version": "1.28.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.28.0/UltraHabit.apk",
+    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.28.0/UltraHabit-1.28.0.apk",
+    "notes": "New Habits screen: one compact line per habit with its own icon and colour. Pomodoro focus timer for study. Gym plan for muscle gain, fat loss or cardio with a weekly routine, a guide for every exercise, rest timer and workout reminders. The timer island inside the app can be tapped again.",
+    "date": "2026-12-02T14:11:07.531Z"
   }
 }
