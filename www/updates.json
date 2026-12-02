@@ -1,17 +1,17 @@
 {
   "web": {
-    "version": "1.25.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.25.0/web.zip",
-    "checksum": "f7b3644761990c9edbd57be0fcd8fff3070a98ff4ce5be815848748eeaf209c5",
-    "minNative": 25,
-    "notes": "The timer island now finds the selfie camera on more phones. If the timer can't show outside the app, UltraHabit now tells you why and opens the right setting.",
-    "date": "2026-12-01T18:31:43.712Z"
+    "version": "1.26.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.26.0/web.zip",
+    "checksum": "42c75e09445467def0bd953bf5b486ccb5f3b3186aa8363f97f8544719d6e586",
+    "minNative": 26,
+    "notes": "Updates are more reliable: the app now checks with Android's own downloader every time you open it, and Settings shows when it last checked and what it found.",
+    "date": "2026-12-02T08:36:19.079Z"
   },
   "apk": {
-    "versionCode": 25,
-    "version": "1.25.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.25.0/UltraHabit.apk",
-    "notes": "The timer island now finds the selfie camera on more phones. If the timer can't show outside the app, UltraHabit now tells you why and opens the right setting.",
-    "date": "2026-12-01T18:31:43.712Z"
+    "versionCode": 26,
+    "version": "1.26.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.26.0/UltraHabit.apk",
+    "notes": "Updates are more reliable: the app now checks with Android's own downloader every time you open it, and Settings shows when it last checked and what it found.",
+    "date": "2026-12-02T08:36:19.079Z"
   }
 }
