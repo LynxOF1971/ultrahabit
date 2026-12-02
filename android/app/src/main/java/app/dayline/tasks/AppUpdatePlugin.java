@@ -60,6 +60,26 @@ public class AppUpdatePlugin extends Plugin {
         call.resolve();
     }
 
+    // Reads updates.json with Android's own downloader, so the check doesn't depend on the
+    // web page's fetch (cache, service worker, cross-site rules).  latest({ url }) → { text }
+    @PluginMethod
+    public void latest(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || !url.startsWith("https://")) {
+            call.reject("Bad update link");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                JSObject r = new JSObject();
+                r.put("text", UpdateWatch.fetch(url));
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject(e.getClass().getSimpleName() + ": " + e.getMessage());
+            }
+        }).start();
+    }
+
     @PluginMethod
     public void install(PluginCall call) {
         String url = call.getString("url");

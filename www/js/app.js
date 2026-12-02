@@ -838,6 +838,7 @@ function renderSettings() {
         ? `<section class="panel glass settings">
       <div class="panel-head"><h2>App version</h2><span id="app-version">${esc(state.versionLabel || '')}</span></div>
       <p class="settings-note">New screens and features arrive by themselves. When a new app version is out, you get a notification, even with the app closed. Tap it, then tap Install.</p>
+      <p class="settings-note" id="update-last">${esc(updateCheckLine())}</p>
       <div class="btn-row" style="margin-top:12px"><button class="btn secondary" data-act="check-update">Check for updates</button></div>
     </section>`
         : ''
@@ -1872,9 +1873,28 @@ timer.onChange((event) => {
 
 // ───────────────────────── app updates ─────────────────────────
 
+// "Last check: 2 min ago · newest is 1.26.0 · you're up to date", shown in Settings.
+function updateCheckLine() {
+  const c = updater.lastUpdateCheck();
+  if (!c) return 'Last check: not yet';
+  const mins = Math.round((Date.now() - c.at) / 60000);
+  const when = mins < 1 ? 'just now' : `${mins} min ago`;
+  if (c.kind === 'offline') return `Last check: ${when} · couldn't reach the update file (${c.error || 'offline'})`;
+  const newest = c.latest ? ` · newest is ${c.latest}` : '';
+  if (c.kind === 'none') return `Last check: ${when}${newest} · you're up to date`;
+  if (c.kind === 'web' && !c.ready) return `Last check: ${when}${newest} · update found but couldn't download (${c.error || 'error'})`;
+  return `Last check: ${when}${newest} · update found`;
+}
+
+function showUpdateCheckLine() {
+  const el = document.getElementById('update-last');
+  if (el) el.textContent = updateCheckLine();
+}
+
 // What to tell the user after a check. `manual` = they tapped "Check for updates".
 // Any update found pops up a card with an Update button, every time the app is opened.
 function showUpdateResult(result, manual = false) {
+  showUpdateCheckLine();
   if (result.kind === 'apk') return showUpdateSheet(result.apk);
   if (result.kind === 'web') {
     if (result.ready) return showUpdateSheet({ ...result.web, screens: true, bundleId: result.bundleId });
@@ -1882,7 +1902,7 @@ function showUpdateResult(result, manual = false) {
     return;
   }
   if (!manual) return;
-  toast(result.kind === 'offline' ? "Couldn't check. Are you online?" : "You're on the latest version.", result.kind === 'offline');
+  toast(result.kind === 'offline' ? `Couldn't check: ${result.error || 'are you online?'}` : "You're on the latest version.", result.kind === 'offline');
 }
 
 // "Update available" card for a new APK.
@@ -1959,7 +1979,14 @@ async function checkUpdatesNow() {
   if (document.getElementById('update-sheet')) return; // already showing
   if (document.querySelector('.streak-intro, .splash')) return void setTimeout(checkUpdatesNow, 700); // after the intro
   lastUpdateCheck = Date.now();
-  showUpdateResult(await updater.checkForUpdates());
+  let result;
+  try {
+    result = await updater.checkForUpdates();
+  } catch (err) {
+    result = { kind: 'offline', error: err?.message || String(err) };
+  }
+  if (result.kind === 'offline') lastUpdateCheck = 0; // try again next time the app is opened
+  showUpdateResult(result);
 }
 
 async function startUpdates() {
@@ -2098,6 +2125,11 @@ async function start() {
 
 start();
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+// The offline cache is for the website. Inside the Android app the screens are already on the
+// phone, and a cache there could keep showing old screens after an update, so it's removed.
+if (window.Capacitor?.isNativePlatform?.()) {
+  navigator.serviceWorker?.getRegistrations?.().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+  window.caches?.keys?.().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+} else if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

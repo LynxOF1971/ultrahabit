@@ -70,17 +70,44 @@ export function decide(latest, installed) {
 export async function checkForUpdates() {
   const p = getPlugins();
   if (!p) return { kind: 'none' };
+  const result = await check(p);
+  lastCheck = { at: Date.now(), ...result };
+  return result;
+}
+
+// What the last check found, for Settings: { at, kind, latest, installed, error }
+let lastCheck = null;
+export const lastUpdateCheck = () => lastCheck;
+
+// Reads updates.json: with Android's own downloader first, the web page's fetch as a backup.
+async function readLatest(p) {
+  const url = `${config.UPDATES_URL}?t=${Date.now()}`;
+  let nativeError;
+  try {
+    const { text } = await p.app.latest({ url });
+    return JSON.parse(text);
+  } catch (err) {
+    nativeError = err?.message || String(err); // older APKs don't have latest()
+  }
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    throw new Error(`${err?.message || err}${nativeError ? ` (app: ${nativeError})` : ''}`);
+  }
+}
+
+async function check(p) {
   let latest;
   try {
-    const res = await fetch(`${config.UPDATES_URL}?t=${Date.now()}`, { cache: 'no-store' });
-    if (res.status === 404 || res.status === 400) return { kind: 'none' }; // nothing published yet
-    if (!res.ok) return { kind: 'offline' };
-    latest = await res.json();
-  } catch {
-    return { kind: 'offline' };
+    latest = await readLatest(p);
+  } catch (err) {
+    return { kind: 'offline', error: err.message };
   }
-
-  const result = decide(latest, await installedVersion());
+  const installed = await installedVersion();
+  const info = { latest: latest?.apk?.version || latest?.web?.version || null, installed: installed.native || installed.web };
+  const result = { ...decide(latest, installed), ...info };
   if (result.kind !== 'web') return result;
 
   const { web } = result;
@@ -91,9 +118,9 @@ export async function checkForUpdates() {
       bundle = await p.live.download({ url: web.url, version: web.version, ...(web.checksum ? { checksum: web.checksum } : {}) });
     }
     await p.live.next({ id: bundle.id });
-    return { kind: 'web', web, ready: true, bundleId: bundle.id };
-  } catch {
-    return { kind: 'web', web, ready: false };
+    return { ...result, ready: true, bundleId: bundle.id };
+  } catch (err) {
+    return { ...result, ready: false, error: err?.message || String(err) };
   }
 }
 
