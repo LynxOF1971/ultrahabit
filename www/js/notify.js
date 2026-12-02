@@ -22,6 +22,14 @@ const ID_MAX = 7999;
 
 const CHANNELS = [
   {
+    id: 'ultrahabit-gym',
+    name: 'Workout reminders',
+    description: "Your gym plan's workout on training days",
+    importance: 4,
+    visibility: 1,
+    vibration: true,
+  },
+  {
     id: 'dayline-reminders',
     name: 'Task reminders',
     description: 'Hourly reminders of pending tasks and the morning plan',
@@ -67,7 +75,8 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // Pure planning step, so it can be tested without a phone.
 // tasksByDay: { 'YYYY-MM-DD': [{ title, done }] } for today and tomorrow.
-export function planReminders({ now, days, tasksByDay, settings = DEFAULT_SETTINGS, quotes = QUOTES, random = Math.random }) {
+// workouts: { 'YYYY-MM-DD': { at: 'HH:MM', title, body } } from the gym plan (js/gym.js).
+export function planReminders({ now, days, tasksByDay, workouts = {}, settings = DEFAULT_SETTINGS, quotes = QUOTES, random = Math.random }) {
   const out = [];
   if (!settings.notifications) return out;
   let id = ID_BASE;
@@ -90,6 +99,12 @@ export function planReminders({ now, days, tasksByDay, settings = DEFAULT_SETTIN
         title: 'Quote for you ✨',
         body: `“${q.text}” — ${q.author}`,
       });
+    }
+
+    const w = workouts[day];
+    if (w) {
+      const [h, m] = w.at.split(':').map(Number);
+      add({ at: at(day, h, m), channelId: 'ultrahabit-gym', title: w.title, body: w.body });
     }
 
     if (settings.morning) add({
@@ -165,7 +180,7 @@ async function cancelOurs(p) {
 }
 
 // signedIn false → remove all reminders (someone signed out).
-export async function syncReminders({ signedIn, today, tomorrow, tasks, settings = DEFAULT_SETTINGS }) {
+export async function syncReminders({ signedIn, today, tomorrow, tasks, workouts = {}, settings = DEFAULT_SETTINGS }) {
   const p = getPlugin();
   if (!p) return;
 
@@ -175,14 +190,14 @@ export async function syncReminders({ signedIn, today, tomorrow, tasks, settings
       .filter((t) => t.due_date === d && !t.dropped)
       .map((t) => ({ title: t.title, done: !!t.done }));
   }
-  const key = JSON.stringify({ signedIn, today, tasksByDay, settings, color: currentTheme().hex });
+  const key = JSON.stringify({ signedIn, today, tasksByDay, workouts, settings, color: currentTheme().hex });
   if (key === lastKey) return; // nothing changed since the last plan
   lastKey = key;
 
   try {
     if (!signedIn) return await cancelOurs(p);
     if (!(await setup(p))) return;
-    const plan = planReminders({ now: new Date(), days: [today, tomorrow], tasksByDay, settings });
+    const plan = planReminders({ now: new Date(), days: [today, tomorrow], tasksByDay, workouts, settings });
     await cancelOurs(p);
     if (!plan.length) return;
     await p.schedule({

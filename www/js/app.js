@@ -14,6 +14,9 @@ import * as motion from './motion.js';
 import { morph } from './morph.js';
 import { dailySeries, chartSvg, activeDays } from './chart.js';
 import * as updater from './updater.js';
+import { habitLook, habitIcon } from './habit-look.js';
+import * as gym from './gym.js';
+import * as pomo from './pomodoro.js';
 
 let $view = document.getElementById('view'); // screens draw into a draft copy, see render()
 const $nav = document.getElementById('nav');
@@ -69,6 +72,8 @@ const icon = {
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 'width="18" height="18" stroke-width="2.4"'),
   bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', 'width="18" height="18"'),
 };
+
+const GYM_REST = 'gym-rest'; // task id of the rest timer between sets
 
 const HABIT_PRESETS = [
   { name: 'Water', target: 8, unit: 'glasses' },
@@ -193,7 +198,7 @@ function getAppHint() {
 
 function route() {
   const r = location.hash.replace('#', '');
-  return ['today', 'past', 'future', 'habits', 'profile', 'rank', 'points', 'settings'].includes(r) ? r : 'today';
+  return ['today', 'past', 'future', 'habits', 'gym', 'profile', 'rank', 'points', 'settings'].includes(r) ? r : 'today';
 }
 
 // ───────────────────────── derived data ─────────────────────────
@@ -428,7 +433,7 @@ function tabs(active, s) {
 }
 
 function renderNav(r) {
-  const active = ['today', 'past', 'future'].includes(r) ? 'tasks' : ['points', 'settings'].includes(r) ? 'profile' : r;
+  const active = ['today', 'past', 'future'].includes(r) ? 'tasks' : ['points', 'settings'].includes(r) ? 'profile' : r === 'gym' ? 'habits' : r;
   const link = (id, href, label, ic) =>
     `<a href="${href}" ${active === id ? 'aria-current="page"' : ''} aria-label="${label}">${ic}<span class="lbl">${label}</span></a>`;
   morph($nav, `<div class="tabbar-inner" data-pill="nav">
@@ -592,6 +597,8 @@ function habitStreak(h) {
   return n;
 }
 
+// One line per habit: coloured icon with a progress ring, name, today's count, and one
+// button (+1, or tick). Tap the row to open its week, the −/+ controls and Remove.
 function habitCard(h) {
   const v = habitValue(h.id, state.today);
   const done = v >= h.target;
@@ -599,42 +606,97 @@ function habitCard(h) {
   const streak = habitStreak(h);
   const unit = h.unit ? ` ${esc(h.unit)}` : '';
   const counted = h.target > 1 || h.unit;
+  const look = habitLook(h.name);
+  const open = state.openHabit === h.id;
+  const C = 2 * Math.PI * 20;
 
-  const week = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = D.addDays(state.today, -i);
-    const val = habitValue(h.id, d);
-    const cls = val >= h.target ? 'full' : val > 0 ? 'part' : '';
-    week.push(
-      `<span class="dot ${cls} ${i === 0 ? 'today' : ''}" title="${esc(D.shortDate(d))}: ${val}/${h.target}"><small>${esc(
-        D.weekdayShort(d).charAt(0)
-      )}</small></span>`
-    );
+  const status = counted ? `<b class="h-count">${v}</b>/${h.target}${unit}` : done ? 'Done today' : 'Once a day';
+  const action = counted
+    ? `<button class="h-act" data-act="habit-step" data-id="${esc(h.id)}" data-delta="1" aria-label="One more ${esc(h.name)}">${icon.plusSm}</button>`
+    : `<button class="h-act ${done ? 'on' : ''}" data-act="habit-toggle" data-id="${esc(h.id)}" aria-pressed="${done}" aria-label="${done ? 'Undo' : 'Mark done'}: ${esc(h.name)}">${icon.check}</button>`;
+
+  let more = '';
+  if (open) {
+    const week = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = D.addDays(state.today, -i);
+      const val = habitValue(h.id, d);
+      const cls = val >= h.target ? 'full' : val > 0 ? 'part' : '';
+      week.push(`<span class="dot ${cls} ${i === 0 ? 'today' : ''}" title="${esc(D.shortDate(d))}: ${val}/${h.target}"><small>${esc(D.weekdayShort(d).charAt(0))}</small></span>`);
+    }
+    more = `<div class="h-more">
+      <div class="week" aria-label="Last 7 days">${week.join('')}</div>
+      <div class="h-more-row">
+        ${
+          counted
+            ? `<div class="stepper">
+                <button class="step" data-act="habit-step" data-id="${esc(h.id)}" data-delta="-1" aria-label="One less ${esc(h.name)}" ${v === 0 ? 'disabled' : ''}>${icon.minus}</button>
+                <span class="step-val"><b>${v}</b> / ${h.target}${unit}</span>
+                <button class="step plus" data-act="habit-step" data-id="${esc(h.id)}" data-delta="1" aria-label="One more ${esc(h.name)}">${icon.plusSm}</button>
+              </div>`
+            : `<span class="h-note">${counted ? '' : `Goal: once a day`}</span>`
+        }
+        <button class="btn-ghost-icon" data-act="habit-remove" data-id="${esc(h.id)}" aria-label="Remove ${esc(h.name)}">${icon.trash}</button>
+      </div>
+    </div>`;
   }
 
-  const controls = counted
-    ? `<div class="stepper">
-        <button class="step" data-act="habit-step" data-id="${esc(h.id)}" data-delta="-1" aria-label="One less ${esc(h.name)}" ${v === 0 ? 'disabled' : ''}>${icon.minus}</button>
-        <span class="step-val" aria-live="polite"><b>${v}</b> / ${h.target}${unit}</span>
-        <button class="step plus" data-act="habit-step" data-id="${esc(h.id)}" data-delta="1" aria-label="One more ${esc(h.name)}">${icon.plusSm}</button>
-      </div>`
-    : `<button class="btn ${done ? 'primary' : 'secondary'} habit-toggle" data-act="habit-toggle" data-id="${esc(h.id)}" aria-pressed="${done}">
-        ${done ? `${icon.check} Done today` : 'Mark done'}</button>`;
-
-  return `<li class="habit glass ${done ? 'is-done' : ''}" data-key="habit-${esc(h.id)}">
-    <div class="habit-top">
-      <div class="habit-name">
-        <b>${esc(h.name)}</b>
-        <span>${counted ? `${h.target}${unit} a day` : 'Once a day'}${streak ? ` · ${streak}-day streak` : ''}</span>
-      </div>
-      <button class="btn-ghost-icon" data-act="habit-remove" data-id="${esc(h.id)}" aria-label="Remove ${esc(h.name)}">${icon.trash}</button>
+  return `<li class="habit-row glass ${done ? 'is-done' : ''} ${open ? 'open' : ''}" data-key="habit-${esc(h.id)}" style="--hc:${look.color}">
+    <div class="h-line">
+      <button class="h-open" data-act="habit-open" data-id="${esc(h.id)}" aria-expanded="${open}">
+        <span class="h-icon">
+          <svg class="h-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="t" cx="22" cy="22" r="20"/><circle class="f" cx="22" cy="22" r="20" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct / 100)).toFixed(1)}"/></svg>
+          ${habitIcon(h.name, 19)}
+        </span>
+        <span class="h-text"><b>${esc(h.name)}</b><small>${status}${streak ? `<span class="h-streak">${icon.flame}${streak}</span>` : ''}</small></span>
+      </button>
+      ${action}
     </div>
-    ${counted ? `<div class="bar"><div class="bar-fill" data-bar="habit-${esc(h.id)}" style="width:${pct}%"></div></div>` : ''}
-    <div class="habit-bottom">
-      <div class="week" aria-label="Last 7 days">${week.join('')}</div>
-      ${controls}
-    </div>
+    ${more}
   </li>`;
+}
+
+// Pomodoro card on the Habits screen.
+function focusCard() {
+  const s = pomo.state();
+  const active = pomo.isActive();
+  const rounds = pomo.focusedToday(state.today);
+  const dots = Array.from({ length: pomo.ROUNDS }, (_, i) => `<i class="${i < rounds % pomo.ROUNDS || (rounds && rounds % pomo.ROUNDS === 0) ? 'on' : ''}"></i>`).join('');
+  return `<section class="tool glass" style="--hc:#b9a4ff">
+    <div class="tool-head">
+      <span class="h-icon solid">${habitIcon('study', 19)}</span>
+      <span class="h-text"><b>Pomodoro focus</b><small>${pomo.LENGTHS.focus} min focus · ${pomo.LENGTHS.short} min break · ${pomo.ROUNDS} rounds</small></span>
+      <span class="pomo-dots" title="${rounds} focus rounds today">${dots}</span>
+    </div>
+    ${
+      active
+        ? `<div class="tool-now"><span>${esc(timer.current()?.title || '')}</span><button class="btn secondary" data-act="pomo-end">End</button></div>`
+        : `<form class="pomo-start" data-form="pomo-start" autocomplete="off">
+            <input class="input" name="subject" placeholder="What are you studying?" maxlength="40" value="${esc(s?.subject || '')}">
+            <button class="btn primary">${icon.play}Start</button>
+          </form>`
+    }
+    ${rounds ? `<p class="tool-foot">${rounds} focus round${rounds === 1 ? '' : 's'} today. Nice.</p>` : ''}
+  </section>`;
+}
+
+// Gym card on the Habits screen: today's workout, or "set up a plan".
+function gymCard() {
+  const plan = gym.loadPlan();
+  const w = plan && gym.workoutFor(plan, state.today);
+  const done = plan?.done[state.today];
+  const sub = !plan
+    ? 'Pick a goal and get a weekly routine with a guide for every exercise.'
+    : w
+      ? `${done ? 'Done today · ' : ''}${esc(w.name)} · ${esc(w.focus)} · ~${gym.minutes(w)} min`
+      : 'Rest day. Let your muscles grow.';
+  return `<a class="tool glass tool-link" href="#gym" style="--hc:#ff9ed2">
+    <div class="tool-head">
+      <span class="h-icon solid">${habitIcon('gym', 19)}</span>
+      <span class="h-text"><b>${plan ? `Gym · ${esc(gym.GOALS[plan.goal].name)}` : 'Gym plan'}</b><small>${sub}</small></span>
+      <span class="tool-go">${plan ? (done ? icon.check : 'Open') : 'Set up'}</span>
+    </div>
+  </a>`;
 }
 
 function renderHabits() {
@@ -646,44 +708,140 @@ function renderHabits() {
 
   $view.innerHTML = `
     ${topbar('Habits')}
-    <section class="greet"><h2 class="hello">Small wins</h2><p class="caps">${esc(D.weekday(t))}, ${esc(D.longDate(t))}</p></section>
     ${
       state.habits.length
-        ? `<div class="progress" style="margin-top:18px">
-            <div class="progress-row"><span class="strong">${doneCount} of ${state.habits.length} habits done today</span><span class="pts">${pct}%</span></div>
+        ? `<div class="progress habits-progress">
+            <div class="progress-row"><span class="strong">${doneCount} of ${state.habits.length} done today</span><span class="pts">${pct}%</span></div>
             <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
           </div>
-          <ul class="list habits">${state.habits.map(habitCard).join('')}</ul>`
+          <ul class="list habit-list">${state.habits.map(habitCard).join('')}</ul>`
         : `<p class="empty">Track the small things you want to do every day, like water, gym, study or sleep. Pick one below or add your own.</p>`
     }
     ${
       presets.length
-        ? `<div class="section-head"><h2>Quick add</h2></div>
-           <div class="chips">${presets
-             .map(
-               (p) =>
-                 `<button class="chip-btn" data-act="habit-preset" data-name="${esc(p.name)}" data-target="${p.target}" data-unit="${esc(p.unit)}">
-                   ${icon.plusSm}${esc(p.name)}${p.unit ? ` · ${p.target} ${esc(p.unit)}` : ''}</button>`
-             )
-             .join('')}</div>`
+        ? `<div class="chips habit-chips">${presets
+            .map((p) => {
+              const look = habitLook(p.name);
+              return `<button class="chip-btn" data-act="habit-preset" data-name="${esc(p.name)}" data-target="${p.target}" data-unit="${esc(p.unit)}" style="--hc:${look.color}">
+                <span class="chip-ic">${habitIcon(p.name, 15)}</span>${esc(p.name)}</button>`;
+            })
+            .join('')}</div>`
         : ''
     }
-    <form class="plan glass" data-form="add-habit" autocomplete="off">
-      <label class="field-label" for="hname">New habit</label>
-      <input id="hname" name="name" class="input" placeholder="e.g. Meditate" maxlength="60" required>
-      <div class="plan-row">
-        <div class="mini-field">
-          <label for="htarget">Daily goal</label>
-          <input id="htarget" name="target" type="number" class="input" min="1" max="100" value="1" inputmode="numeric" required>
+    <details class="plan glass add-habit" ${state.habits.length ? '' : 'open'}>
+      <summary>${icon.plusSm}New habit</summary>
+      <form data-form="add-habit" autocomplete="off">
+        <input id="hname" name="name" class="input" placeholder="e.g. Drink water, Meditate, Read" maxlength="60" required>
+        <div class="plan-row">
+          <div class="mini-field">
+            <label for="htarget">Daily goal</label>
+            <input id="htarget" name="target" type="number" class="input" min="1" max="100" value="1" inputmode="numeric" required>
+          </div>
+          <div class="mini-field grow">
+            <label for="hunit">Unit (optional)</label>
+            <input id="hunit" name="unit" class="input" placeholder="glasses, hours, pages…" maxlength="20">
+          </div>
         </div>
-        <div class="mini-field grow">
-          <label for="hunit">Unit (optional)</label>
-          <input id="hunit" name="unit" class="input" placeholder="glasses, hours, pages…" maxlength="20">
-        </div>
-      </div>
-      <button class="btn primary">Add habit</button>
-    </form>
+        <button class="btn primary">Add habit</button>
+      </form>
+    </details>
+
+    <div class="section-head"><h2>Focus & training</h2></div>
+    ${focusCard()}
+    ${gymCard()}
     <p class="footnote">${icon.lock}<span>Habits are just for you. Nobody else sees them, and they don't change your points or rank.</span></p>
+  `;
+}
+
+// ── Gym ──
+
+// 150 → "2 min 30 s", 120 → "2 min", 45 → "45 s"
+const restLabel = (sec) => (sec < 60 ? `${sec} s` : sec % 60 ? `${Math.floor(sec / 60)} min ${sec % 60} s` : `${sec / 60} min`);
+
+function renderGym() {
+  const plan = gym.loadPlan();
+  const picking = !plan || state.gymPicking;
+
+  if (picking) {
+    $view.innerHTML = `
+      <header class="page-head">
+        <a class="back" href="#habits">${icon.back}Habits</a>
+        <h1>Gym plan</h1>
+        <p class="lede">Pick your goal. You get a fixed weekly routine, a reminder on workout days and a guide for every exercise.</p>
+      </header>
+      <div class="goal-list">
+        ${Object.entries(gym.GOALS)
+          .map(
+            ([id, g]) => `<button class="goal glass ${plan?.goal === id ? 'on' : ''}" data-act="gym-goal" data-goal="${id}">
+              <b>${esc(g.name)}</b><span>${esc(g.blurb)}</span><small>${g.days} days a week</small></button>`
+          )
+          .join('')}
+      </div>
+      ${plan ? `<div class="btn-row" style="margin:16px var(--gutter) 0"><button class="btn secondary" data-act="gym-cancel-pick">Keep ${esc(gym.GOALS[plan.goal].name)}</button></div>` : ''}
+    `;
+    return;
+  }
+
+  const days = gym.week(plan, state.today);
+  const day = state.gymDay && days.some((d) => d.day === state.gymDay) ? state.gymDay : state.today;
+  const w = gym.workoutFor(plan, day);
+  const done = !!plan.done[day];
+  const canFinish = day <= state.today;
+
+  const strip = days
+    .map((d) => {
+      const name = d.workout ? d.workout.short : 'Rest';
+      return `<button class="gday ${d.day === day ? 'sel' : ''} ${d.day === state.today ? 'today' : ''} ${d.done ? 'done' : ''} ${d.workout ? '' : 'rest'}" data-act="gym-day" data-day="${d.day}">
+        <small>${esc(D.weekdayShort(d.day).slice(0, 3))}</small><span>${d.done ? icon.check : esc(name)}</span></button>`;
+    })
+    .join('');
+
+  const list = w
+    ? w.items
+        .map(([id, sets, reps, rest], i) => {
+          const ex = gym.EXERCISES[id];
+          const restTxt = rest ? ` · rest ${restLabel(rest)}` : '';
+          return `<details class="ex glass">
+            <summary><span class="ex-n">${i + 1}</span><span class="ex-t"><b>${esc(ex.name)}</b><small>${sets > 1 ? `${sets} × ` : ''}${esc(reps)}${restTxt}</small></span></summary>
+            <ol class="ex-how">${ex.how.map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
+            <p class="ex-tip">${icon.bolt}${esc(ex.tip)}</p>
+            <div class="ex-actions">
+              ${rest ? `<button class="btn secondary" data-act="gym-rest" data-sec="${rest}" data-name="${esc(ex.name)}">${icon.timer}Rest ${restLabel(rest)}</button>` : ''}
+              <a class="btn secondary" href="${esc(gym.videoLink(id))}" target="_blank" rel="noopener">${icon.play}Watch how</a>
+            </div>
+          </details>`;
+        })
+        .join('')
+    : '';
+
+  $view.innerHTML = `
+    <header class="page-head">
+      <a class="back" href="#habits">${icon.back}Habits</a>
+      <h1>${esc(gym.GOALS[plan.goal].name)}</h1>
+      <p class="lede">${esc(gym.GOALS[plan.goal].blurb)} <button class="link-btn" data-act="gym-change">Change goal</button></p>
+    </header>
+    <div class="gweek">${strip}</div>
+    ${
+      w
+        ? `<section class="gtoday glass" style="--hc:#ff9ed2">
+            <span class="h-icon solid">${habitIcon('gym', 20)}</span>
+            <span class="h-text"><b>${esc(w.name)}${day === state.today ? ' · today' : ` · ${esc(D.weekday(day))}`}</b><small>${esc(w.focus)} · ${w.items.length} exercises · ~${gym.minutes(w)} min</small></span>
+          </section>
+          <p class="ex-hint">Tap an exercise to see how to do it.</p>
+          <div class="ex-list">${list}</div>
+          ${
+            canFinish
+              ? `<button class="btn ${done ? 'secondary' : 'primary'} block gym-finish" data-act="gym-done" data-day="${day}">${done ? `${icon.check}Done · tap to undo` : `${icon.check}Finish workout`}</button>`
+              : ''
+          }`
+        : `<p class="empty">Rest day. Sleep well, eat protein, maybe a walk. Muscles grow when you rest.</p>`
+    }
+    <section class="panel glass settings">
+      <div class="panel-head"><h2>Workout reminder</h2></div>
+      <p class="settings-note">On workout days you get a notification with the plan for the day.</p>
+      <div class="field-row"><label for="gym-time">Time</label><input id="gym-time" type="time" class="input" value="${esc(plan.remindAt)}" data-act="gym-time"></div>
+    </section>
+    <div class="btn-row" style="margin:14px var(--gutter) 0"><button class="btn secondary" data-act="gym-stop">Stop gym plan</button></div>
   `;
 }
 
@@ -1076,6 +1234,7 @@ function syncWidget() {
     tomorrow: D.addDays(state.today, 1),
     tasks: state.tasks,
     settings: getSettings(),
+    workouts: gym.reminders([state.today, D.addDays(state.today, 1)]),
   });
   const today = sections().today;
   const me = mySummary();
@@ -1164,6 +1323,7 @@ function drawScreen() {
     past: renderPast,
     future: renderFuture,
     habits: renderHabits,
+    gym: renderGym,
     profile: renderProfile,
     rank: renderRank,
     points: renderPoints,
@@ -1290,6 +1450,62 @@ const actions = {
       await state.store.archiveHabit(h.id);
       state.habits = state.habits.filter((x) => x.id !== h.id);
     });
+  },
+
+  'habit-open': (el) => {
+    state.openHabit = state.openHabit === el.dataset.id ? null : el.dataset.id;
+    render();
+  },
+
+  'pomo-end': () => {
+    pomo.end();
+    toast('Focus session ended.');
+    render();
+  },
+
+  'gym-goal': (el) => {
+    const plan = gym.choose(el.dataset.goal);
+    state.gymPicking = false;
+    state.gymDay = null;
+    toast(`${gym.GOALS[plan.goal].name} plan set. Reminders at ${plan.remindAt} on workout days.`);
+    if (notificationsAvailable()) ensureNotifications().catch(() => {});
+    render();
+    window.scrollTo(0, 0);
+  },
+  'gym-change': () => {
+    state.gymPicking = true;
+    render();
+    window.scrollTo(0, 0);
+  },
+  'gym-cancel-pick': () => {
+    state.gymPicking = false;
+    render();
+  },
+  'gym-day': (el) => {
+    state.gymDay = el.dataset.day;
+    render();
+  },
+  'gym-rest': (el) => {
+    const sec = Number(el.dataset.sec);
+    timer.start({ id: GYM_REST, title: `Rest · next set of ${el.dataset.name}` }, sec / 60);
+    toast(`Rest ${restLabel(sec)}. The timer is at the top.`);
+  },
+  'gym-done': (el) =>
+    run(async () => {
+      const day = el.dataset.day;
+      const plan = gym.loadPlan();
+      const nowDone = !plan?.done[day];
+      gym.markDone(day, nowDone);
+      // Ticks a "Gym" habit too, if there is one.
+      const h = state.habits.find((x) => habitLook(x.name) === habitLook('gym'));
+      if (h && day === state.today) await logHabit(h.id, nowDone ? Math.max(h.target, habitValue(h.id, day)) : 0);
+      if (nowDone) toast('Workout done. Strong work 💪');
+    }),
+  'gym-stop': () => {
+    if (!confirm('Stop your gym plan? Workout reminders stop too.')) return;
+    gym.stopPlan();
+    location.hash = '#habits';
+    render();
   },
 
   'habit-preset': (el) =>
@@ -1463,6 +1679,16 @@ const forms = {
     document.getElementById('newtask')?.focus();
   },
 
+  'pomo-start'(form) {
+    const subject = form.subject.value.trim() || 'Study';
+    const other = timer.current();
+    if (other && !other.finished && other.taskId !== pomo.ID && !confirm(`This replaces the timer on “${other.title}”.`)) return;
+    pomo.begin(subject, state.today);
+    ensureNotifications().catch(() => {});
+    toast(`Focus ${pomo.LENGTHS.focus} min: ${subject}. Phone away.`);
+    render();
+  },
+
   async 'add-habit'(form) {
     const name = form.name.value.trim();
     const target = Math.round(Number(form.target.value));
@@ -1511,6 +1737,11 @@ document.addEventListener('change', (e) => {
     if (e.target.dataset.key === 'notifications') updater.watchInBackground(e.target.checked, currentTheme().hex);
     render();
   }
+  if (e.target.matches('[data-act="gym-time"]')) {
+    gym.setRemindAt(e.target.value);
+    syncWidget(); // re-plans the reminders
+    toast(`Workout reminder at ${e.target.value}.`);
+  }
   if (e.target.matches('[data-act="photo-pending"]')) onPendingPhoto(e.target);
   if (e.target.matches('[data-act="photo-change"]')) onPhotoChange(e.target);
 });
@@ -1557,13 +1788,14 @@ setInterval(() => {
 function showConnection() {
   const pending = state.store.pending?.() || 0;
   const offline = navigator.onLine === false;
+  // Saving in the background is silent; only being offline is worth a note.
   if (offline) {
     $banner.textContent =
-      "You're offline. Everything still works and is saved on this device. It syncs when you're back online.";
-  } else if (pending) {
-    $banner.textContent = `Syncing ${pending} change${pending === 1 ? '' : 's'}…`;
+      pending
+        ? `You're offline. ${pending} change${pending === 1 ? ' is' : 's are'} saved on this phone and will sync when you're back online.`
+        : "You're offline. Everything still works and is saved on this device. It syncs when you're back online.";
   }
-  $banner.hidden = !(offline || pending);
+  $banner.hidden = !offline;
 }
 
 function watchConnection() {
@@ -1791,7 +2023,7 @@ const island = (() => {
     $el.innerHTML = open
       ? `<div class="island-head">
            ${ring(timer.progress())}
-           <div class="island-info"><span class="island-label">${ended ? 'Did you finish it?' : paused ? 'Paused' : 'Focus'}</span><span class="island-task">${esc(t.title)}</span></div>
+           <div class="island-info"><span class="island-label">${t.taskId === GYM_REST ? (ended ? 'Rest over' : paused ? 'Paused' : 'Rest') : t.taskId === pomo.ID ? (ended ? 'Tap Done for the next part' : paused ? 'Paused' : 'Pomodoro') : ended ? 'Did you finish it?' : paused ? 'Paused' : 'Focus'}</span><span class="island-task">${esc(t.title)}</span></div>
            <button class="island-x" data-island="close" aria-label="Make the timer small">${icon.close}</button>
          </div>
          <div class="island-time big" role="timer">${time}</div>
@@ -1856,6 +2088,17 @@ const island = (() => {
 
 // Ticks the task the timer was for.
 async function finishTimedTask(taskId) {
+  // Pomodoro: Done starts the next phase (break or focus).
+  if (taskId === pomo.ID) {
+    const was = pomo.next(state.today);
+    toast(was === 'focus' ? 'Focus done. Take a break, stand up, drink water.' : 'Break over. Back to focus.');
+    return;
+  }
+  // Gym rest timer: nothing to tick.
+  if (taskId === GYM_REST) {
+    timer.forget(taskId);
+    return;
+  }
   timer.forget(taskId);
   const task = state.tasks.find((x) => x.id === taskId);
   if (!task) return;
@@ -1884,8 +2127,17 @@ timer.onChange((event) => {
     return;
   }
   if (event === 'finished') {
-    island.expand(true);
-    toast("Time's up! Did you finish it?");
+    const id = timer.current()?.taskId;
+    if (id === GYM_REST) {
+      toast('Rest over. Next set!');
+      timer.forget(id);
+    } else if (id === pomo.ID) {
+      island.expand(true);
+      toast(pomo.state()?.phase === 'focus' ? 'Focus round done! Tap Done to start your break.' : 'Break over. Tap Done to focus again.');
+    } else {
+      island.expand(true);
+      toast("Time's up! Did you finish it?");
+    }
   }
   if (state.user) render();
 });
