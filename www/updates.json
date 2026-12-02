@@ -1,18 +1,18 @@
 {
   "web": {
-    "version": "1.26.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.26.0/web.zip",
-    "checksum": "42c75e09445467def0bd953bf5b486ccb5f3b3186aa8363f97f8544719d6e586",
-    "minNative": 26,
-    "notes": "Updates are more reliable: the app now checks with Android's own downloader every time you open it, and Settings shows when it last checked and what it found.",
-    "date": "2026-12-02T08:36:19.079Z"
+    "version": "1.27.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.27.0/web.zip",
+    "checksum": "3c4ddb94c97bad6a82efa7beafba23355ffc7e028ebfb983496e53a033a55272",
+    "minNative": 27,
+    "notes": "Fixes app updates, the timer notification and the camera island inside the Android app. Install this one by hand once: after it, every new version pops up by itself.",
+    "date": "2026-12-02T12:58:14.705Z"
   },
   "apk": {
-    "versionCode": 26,
-    "version": "1.26.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.26.0/UltraHabit.apk",
-    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.26.0/UltraHabit-1.26.0.apk",
-    "notes": "Updates are more reliable: the app now checks with Android's own downloader every time you open it, and Settings shows when it last checked and what it found.",
-    "date": "2026-12-02T08:36:19.079Z"
+    "versionCode": 27,
+    "version": "1.27.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.27.0/UltraHabit.apk",
+    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.27.0/UltraHabit-1.27.0.apk",
+    "notes": "Fixes app updates, the timer notification and the camera island inside the Android app. Install this one by hand once: after it, every new version pops up by itself.",
+    "date": "2026-12-02T12:58:14.705Z"
   }
 }
