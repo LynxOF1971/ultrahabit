@@ -36,7 +36,8 @@ let plugin;
 function native() {
   if (plugin !== undefined) return plugin;
   const C = window.Capacitor;
-  plugin = C?.isNativePlatform?.() && C.getPlatform?.() === 'android' && C.registerPlugin ? C.registerPlugin('FocusTimer') : null;
+  // Inside the app Capacitor puts plugins on Capacitor.Plugins (registerPlugin only exists with @capacitor/core).
+  plugin = C?.isNativePlatform?.() && C.getPlatform?.() === 'android' ? (C.registerPlugin ? C.registerPlugin('FocusTimer') : C.Plugins?.FocusTimer) || null : null;
   return plugin;
 }
 export const hasNotification = () => !!native();

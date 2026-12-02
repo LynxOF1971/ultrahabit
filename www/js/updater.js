@@ -21,10 +21,11 @@ let plugins;
 function getPlugins() {
   if (plugins !== undefined) return plugins;
   const C = window.Capacitor;
-  plugins =
-    config.UPDATES_URL && C?.isNativePlatform?.() && C.getPlatform?.() === 'android' && C.registerPlugin
-      ? { app: C.registerPlugin('AppUpdate'), live: C.registerPlugin('CapacitorUpdater') }
-      : null;
+  // Inside the app Capacitor puts plugins on Capacitor.Plugins (registerPlugin only exists with @capacitor/core).
+  const get = (name) => (C.registerPlugin ? C.registerPlugin(name) : C.Plugins?.[name]) || null;
+  const app = config.UPDATES_URL && C?.isNativePlatform?.() && C.getPlatform?.() === 'android' ? get('AppUpdate') : null;
+  const live = app ? get('CapacitorUpdater') : null;
+  plugins = app && live ? { app, live } : null;
   return plugins;
 }
 
