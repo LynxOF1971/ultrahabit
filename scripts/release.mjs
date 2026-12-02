@@ -96,7 +96,8 @@ try {
     run('./gradlew', ['assembleRelease', '--no-daemon', '-q'], { cwd: join(root, 'android') });
     apk = join(dist, 'UltraHabit.apk');
     copyFileSync(join(root, 'android/app/build/outputs/apk/release/app-release.apk'), apk);
-    console.log('  ✓ app             dist/UltraHabit.apk');
+    copyFileSync(apk, join(dist, `UltraHabit-${next.versionName}.apk`));
+    console.log(`  ✓ app             dist/UltraHabit.apk + UltraHabit-${next.versionName}.apk`);
   }
 
   // 3. updates.json: what phones compare themselves against.
@@ -104,7 +105,16 @@ try {
   const date = new Date().toISOString();
   updates.web = { version: next.web, url: `${FILES}${tag}/web.zip`, checksum, minNative: next.versionCode, notes, date };
   if (kind === 'app') {
-    updates.apk = { versionCode: next.versionCode, version: next.versionName, url: `${FILES}${tag}/UltraHabit.apk`, notes, date };
+    // `download`: the same APK with the version in its name, for the website's download button,
+    // so a phone never opens an older UltraHabit.apk still sitting in Downloads.
+    updates.apk = {
+      versionCode: next.versionCode,
+      version: next.versionName,
+      url: `${FILES}${tag}/UltraHabit.apk`,
+      download: `${FILES}${tag}/UltraHabit-${next.versionName}.apk`,
+      notes,
+      date,
+    };
   }
   writeFileSync(updatesPath, JSON.stringify(updates, null, 2) + '\n');
   console.log('  ✓ updates file    www/updates.json');
@@ -119,8 +129,8 @@ try {
   //    so phones never see a version before its files exist.
   const title = kind === 'app' ? `UltraHabit ${next.versionName}` : `Screens update ${next.web}`;
   const body = (notes || (kind === 'app' ? 'New version.' : 'Screens update.')) +
-    (kind === 'app' ? '\n\nDownload **UltraHabit.apk** below, or update from inside the app.' : '\n\nInstalled automatically by the app.');
-  const files = apk ? [apk, zipPath] : [zipPath];
+    (kind === 'app' ? `\n\nDownload **UltraHabit-${next.versionName}.apk** below, or update from inside the app.` : '\n\nInstalled automatically by the app.');
+  const files = apk ? [apk, join(dist, `UltraHabit-${next.versionName}.apk`), zipPath] : [zipPath];
   run(GH, ['release', 'create', tag, ...files, '-R', REPO, '--title', title, '--notes', body, ...(kind === 'app' ? ['--latest'] : ['--latest=false'])]);
   run('git', ['add', 'release.json', 'www/updates.json', 'www/js/version.js']);
   run('git', ['commit', '-q', '-m', `Release ${kind === 'app' ? next.versionName : `screens ${next.web}`}`]);

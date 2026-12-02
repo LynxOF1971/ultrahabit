@@ -157,11 +157,32 @@ const isIOSBrowser = () =>
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) &&
   !isInstalled();
 
+// The newest APK from updates.json, so the website's button names the exact file and version.
+// Fetched once; the button shows the generic link until it arrives.
+let apkInfo;
+function newestApk() {
+  if (apkInfo === undefined && config.UPDATES_URL) {
+    apkInfo = null;
+    fetch(`${config.UPDATES_URL}?t=${Date.now()}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((u) => {
+        if (u?.apk?.download?.startsWith(config.UPDATE_FILES) && u.apk.version) {
+          apkInfo = u.apk;
+          render();
+        }
+      })
+      .catch(() => {});
+  }
+  return apkInfo || null;
+}
+
 function getAppHint() {
   if (isAndroidBrowser() && config.ANDROID_APK_URL) {
-    return `<a class="get-app glass" href="${esc(config.ANDROID_APK_URL)}">
+    const apk = newestApk();
+    const file = apk ? `UltraHabit-${apk.version}.apk` : 'UltraHabit.apk';
+    return `<a class="get-app glass" href="${esc(apk?.download || config.ANDROID_APK_URL)}" download="${esc(file)}">
       <img src="icons/icon-192.png" alt="" width="40" height="40">
-      <span><b>Get the Android app</b><small>Download UltraHabit.apk, then open it to install</small></span></a>`;
+      <span><b>Get the Android app${apk ? ` ${esc(apk.version)}` : ''}</b><small>Download ${esc(file)}, then open that file to install</small></span></a>`;
   }
   if (isIOSBrowser()) {
     return `<p class="get-app glass"><img src="icons/icon-192.png" alt="" width="40" height="40">

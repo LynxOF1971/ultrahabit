@@ -11,6 +11,7 @@
     "versionCode": 26,
     "version": "1.26.0",
     "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.26.0/UltraHabit.apk",
+    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.26.0/UltraHabit-1.26.0.apk",
     "notes": "Updates are more reliable: the app now checks with Android's own downloader every time you open it, and Settings shows when it last checked and what it found.",
     "date": "2026-12-02T08:36:19.079Z"
   }
