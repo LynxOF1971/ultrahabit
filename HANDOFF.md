@@ -8,7 +8,7 @@ Notes for continuing this project somewhere else, for example in another Claude 
 
 A daily to-do app with three sections:
 
-- **Past**: tasks not finished on their day. Move one back to today, or let it go.
+- **Past**: tasks not finished on their day. Move one back to today, or delete it.
 - **Today**: starts empty every day.
 - **Future**: tasks with a date. They appear in Today on that date. They can also be finished early, which moves them to Today and counts them today.
 
@@ -29,7 +29,7 @@ Also in the app:
 | Each task that slips into Past | −5 |
 | Most tasks that count per day | 15 |
 
-Tasks can only be deleted in the first 15 minutes after adding them, or while still in Future. The database enforces the same rules (`supabase/schema.sql`).
+Every task has a delete button. Tasks are erased only in the first 15 minutes after adding them, or while still in Future; later ones are hidden (`dropped`) and still count for their day. The database enforces the same rules (`supabase/schema.sql`).
 
 ## Look
 

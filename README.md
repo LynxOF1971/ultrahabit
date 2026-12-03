@@ -5,7 +5,7 @@
 A daily to-do app with three sections:
 
 - **Today** starts empty every day. Write what you want to get done.
-- **Past** collects anything you didn't finish on its day. Move it back to today, or let it go.
+- **Past** collects anything you didn't finish on its day. Move it back to today, or delete it.
 - **Future** holds tasks with a date. On that date they show up in Today by themselves. Finished one early? Tick it off in Future and it moves to Today and counts for today. Untick it and it goes back to its planned day.
 - **Habits** tracks things you want to do every day, like 8 glasses of water, gym, 2 hours of study or 7 hours of sleep. Each habit has a daily goal, a 7-day view and its own streak. Habits are private and don't affect points.
 
@@ -21,7 +21,7 @@ Everyone signs in with a username and password, has a profile, and appears on a 
 | Each task that slips into Past | −5 |
 | Most tasks that count per day | 15 |
 
-Tasks can only be deleted in the first 15 minutes after adding them (to fix typos), or while they're still in Future. That stops people deleting unfinished tasks to dodge the penalty. All the numbers live in `js/scoring.js` (`RULES`).
+Every task can be deleted. In the first 15 minutes after adding it (to fix typos), or while it's still in Future, it's erased. After that it only leaves your lists and still counts for its day. That stops people deleting unfinished tasks to dodge the penalty. All the numbers live in `js/scoring.js` (`RULES`).
 
 ## Try it on your computer
 

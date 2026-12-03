@@ -275,9 +275,13 @@ function greeting() {
 
 // Big gradient card at the top of Today: where you stand and what to do next.
 function heroCard(s, me) {
-  const total = s.today.length;
-  const done = s.today.filter((x) => x.done).length;
+  // Deleted tasks still count for the day (see the delete action), so count them here too.
+  const counted = state.tasks.filter((x) => x.due_date === state.today);
+  const total = counted.length;
+  const done = counted.filter((x) => x.done).length;
   const need = Math.max(0, Math.ceil(total * RULES.fullListRatio) - done);
+  const left = s.today.filter((x) => !x.done).length;
+  const deleted = total - done - left; // unfinished and deleted
   let badge, title, sub, button;
   if (!total) {
     badge = 'Plan your day';
@@ -292,7 +296,11 @@ function heroCard(s, me) {
   } else {
     badge = "Today's goal";
     title = `${done} of ${total} done`;
-    sub = need ? `Finish ${need} more for ×${RULES.fullListMultiplier} points today.` : `Bonus unlocked. Every extra task counts.`;
+    sub = !need
+      ? 'Bonus unlocked. Every extra task counts.'
+      : need > left
+        ? `${deleted} deleted task${deleted === 1 ? ' still counts' : 's still count'} today. Add and finish more for ×${RULES.fullListMultiplier} points.`
+        : `Finish ${need} more for ×${RULES.fullListMultiplier} points today.`;
     button = `<button class="hero-btn" data-act="focus-add">${icon.plus}Add a task</button>`;
   }
   const pct = total ? Math.round((done / total) * 100) : 0;
@@ -453,7 +461,6 @@ function taskItem(t) {
   } else if (createdDay(t) < t.due_date) {
     badge = `<span class="badge teal">From Future · set on ${esc(D.shortDate(createdDay(t)))}</span>`;
   }
-  const canDelete = !t.done && isFresh(t);
   const timed = timer.current()?.taskId === t.id;
   const timerBtn =
     t.done || t.due_date !== state.today
@@ -467,7 +474,7 @@ function taskItem(t) {
       <span class="task-text"><span class="task-title"><span class="strike">${esc(t.title)}</span></span>${badge}</span>
     </label>
     ${timerBtn}
-    ${canDelete ? `<button class="btn-ghost-icon" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}" title="You can delete a task for 15 minutes after adding it">${icon.trash}</button>` : ''}
+    <button class="btn-ghost-icon" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}" title="Delete">${icon.trash}</button>
   </li>`;
 }
 
@@ -512,14 +519,14 @@ function renderPast() {
     <span class="card-title">${esc(t.title)}</span>
     <div class="btn-row">
       <button class="btn primary" data-act="move" data-id="${esc(t.id)}">${icon.undo}Move to today</button>
-      <button class="btn secondary" data-act="drop" data-id="${esc(t.id)}">Let go</button>
+      <button class="btn secondary" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}">${icon.trash}Delete</button>
     </div>
   </div>`;
 
   $view.innerHTML = `
     ${topbar('Tasks')}
     ${tabs('past', s)}
-    <p class="lede" style="margin: 18px var(--gutter) 0">Tasks you didn't finish on their day land here. Bring one back to today, or let it go.</p>
+    <p class="lede" style="margin: 18px var(--gutter) 0">Tasks you didn't finish on their day land here. Bring one back to today, or delete it.</p>
     ${
       groups.size
         ? [...groups.entries()]
@@ -1138,7 +1145,7 @@ function renderPoints() {
       <li class="rule glass"><span>Finish ${Math.round(r.fullListRatio * 100)}% of your list: the day's task points grow by half</span><b>×${r.fullListMultiplier}</b></li>
       <li class="rule glass"><span>Streak bonus: +${r.streakStep} for each day in your streak (up to +${r.streakCap} a day). Days with ${r.streakMinDone}+ tasks done keep it going</span><b>+${r.streakStep}</b></li>
       <li class="rule glass"><span>Each task that slips into Past</span><b class="neg">−${r.missedPenalty}</b></li>
-      <li class="rule note"><span>Up to ${r.dailyCap} tasks a day count, so nobody can farm points with junk tasks. Tasks can only be deleted in the first 15 minutes.</span></li>
+      <li class="rule note"><span>Up to ${r.dailyCap} tasks a day count, so nobody can farm points with junk tasks. A task deleted more than 15 minutes after you added it still counts for its day.</span></li>
     </ul>
     <section class="panel glass" aria-label="Example">
       <div class="panel-head"><h2>Same day, two people</h2></div>
@@ -1237,12 +1244,14 @@ function syncWidget() {
     workouts: gym.reminders([state.today, D.addDays(state.today, 1)]),
   });
   const today = sections().today;
+  // Finished tasks keep counting after you delete them, like their points do.
+  const doneToday = state.tasks.filter((t) => t.due_date === state.today && t.done).length;
   const me = mySummary();
   updateWidget({
     signedIn: true,
     date: state.today,
-    done: today.filter((t) => t.done).length,
-    total: today.length,
+    done: doneToday,
+    total: doneToday + today.filter((t) => !t.done).length,
     points: me.todayPoints,
     streak: me.streak,
     habitsDone: state.habits.filter((h) => habitValue(h.id, state.today) >= (h.target || 1)).length,
@@ -1402,13 +1411,31 @@ const actions = {
 
   'timer-island': () => island.expand(true),
 
-  delete: (el) =>
+  // Just added, or still in Future: erased completely. Anything older only leaves your
+  // lists (dropped) and its day still counts it, so deleting can't dodge the Past penalty.
+  // The database enforces the same rule.
+  delete: (el) => {
+    const task = state.tasks.find((t) => t.id === el.dataset.id);
+    if (!task) return;
+    const erase = !task.done && (task.due_date > state.today || isFresh(task));
+    if (!erase) {
+      const effect = task.done
+        ? 'You keep its points.'
+        : task.due_date < state.today
+          ? `The −${RULES.missedPenalty} points for missing it stay.`
+          : `It still counts as unfinished today (−${RULES.missedPenalty} points at midnight).`;
+      if (!confirm(`Delete "${task.title}"?\n${effect}`)) return;
+    }
     run(async () => {
-      await state.store.deleteTask(el.dataset.id);
-      timer.forget(el.dataset.id);
+      if (erase) await state.store.deleteTask(task.id);
+      const gone = erase ? null : await state.store.updateTask(task.id, { dropped: true });
+      timer.forget(task.id);
       await motion.leave(el.closest('[data-key]'));
-      state.tasks = state.tasks.filter((t) => t.id !== el.dataset.id);
-    }),
+      if (gone) replaceTask(gone);
+      else state.tasks = state.tasks.filter((t) => t.id !== task.id);
+      toast('Task deleted.');
+    });
+  },
 
   move: (el) =>
     run(async () => {
@@ -1416,14 +1443,6 @@ const actions = {
       await motion.leave(el.closest('[data-key]'));
       replaceTask(await state.store.updateTask(task.id, { due_date: state.today, moved_from: task.due_date }));
       toast('Moved to today.');
-    }),
-
-  drop: (el) =>
-    run(async () => {
-      await motion.leave(el.closest('[data-key]'));
-      timer.forget(el.dataset.id);
-      replaceTask(await state.store.updateTask(el.dataset.id, { dropped: true }));
-      toast('Let go.');
     }),
 
   'habit-step': (el) =>
