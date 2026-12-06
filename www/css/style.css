@@ -1373,3 +1373,80 @@ img.avatar.me { box-shadow: 0 0 0 2px var(--green), 0 0 24px rgba(var(--accent-r
 html, body { overflow-x: clip; }
 .ex summary, .ex-t, .gtoday .h-text, .tool-head .h-text { min-width: 0; }
 .ex-t b { overflow-wrap: anywhere; }
+
+/* ───────── Priority task ───────── */
+.prio-btn { color: var(--faint); }
+.prio-btn.on { color: var(--green); }
+.task.is-priority { border-color: var(--green-line); background: linear-gradient(100deg, rgba(var(--accent-rgb), 0.10), var(--glass) 60%); }
+.badge.prio { display: inline-flex; align-items: center; gap: 4px; color: var(--green); background: var(--green-tint); }
+.badge.prio svg { width: 12px; height: 12px; }
+.task .btn-ghost-icon { width: 38px; height: 38px; }
+.task .timer-chip { margin-right: 2px; }
+
+/* ───────── Roadmaps ───────── */
+.rm-list { margin: 16px var(--gutter) 0; display: flex; flex-direction: column; gap: 10px; }
+.rm-card { text-align: left; color: inherit; border-radius: 26px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.rm-card b { font-family: var(--display); font-size: 18px; }
+.rm-card small { font-size: 13px; color: var(--muted); }
+.rm-mini { display: flex; align-items: center; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+.rm-mini i { width: 18px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); }
+.rm-mini i.on { background: var(--green); }
+.rm-mini i.goal { width: 8px; height: 8px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--green); }
+.rm-bar { margin-top: 12px; }
+.road { position: relative; margin: 8px var(--gutter) 0; }
+.road > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.road > svg path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.road-bed { stroke: rgba(255, 255, 255, 0.05); stroke-width: 22; }
+.road-line { stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.5; stroke-dasharray: 2 7; }
+.road-walked { stroke: var(--green); stroke-width: 3; filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.55)); }
+.rm-node { position: absolute; transform: translate(-50%, -50%); z-index: 1; }
+.rm-node > span, .rm-dot {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: #0b100e; color: var(--muted); border: 1.5px solid rgba(255, 255, 255, 0.22); padding: 0;
+  font: 600 14px/1 var(--display);
+}
+.rm-dot em { font-style: normal; }
+.rm-node.start > span { width: 30px; height: 30px; color: var(--green); border-color: var(--green-line); }
+.rm-node.start > span svg { width: 14px; height: 14px; }
+.rm-node.done .rm-dot { background: var(--green); color: var(--on-green); border-color: transparent; box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.45); }
+.rm-node.here .rm-dot { color: var(--text); border-color: var(--green); box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.15); animation: rm-pulse 2.4s ease-in-out infinite; }
+.rm-node.goal > span svg { width: 20px; height: 20px; }
+.rm-node.goal > span { width: 46px; height: 46px; color: var(--green); border-color: var(--green-line); }
+.rm-node.goal.done > span { background: var(--green); color: var(--on-green); box-shadow: 0 0 24px rgba(var(--accent-rgb), 0.6); }
+@keyframes rm-pulse { 50% { box-shadow: 0 0 0 9px rgba(var(--accent-rgb), 0.06); } }
+.rm-label {
+  position: absolute; top: 50%; transform: translateY(-50%); width: max-content; max-width: min(190px, 52vw);
+  display: flex; flex-direction: column; gap: 2px; padding-right: 26px;
+}
+.rm-label.right { left: 54px; }
+.rm-label.left { right: 54px; text-align: right; align-items: flex-end; padding-right: 0; padding-left: 26px; }
+.rm-label b { font-size: 14.5px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.rm-node.done .rm-label b { color: var(--muted); }
+.rm-label small { font-size: 12px; color: var(--faint); }
+.rm-label small.late { color: var(--amber); }
+.rm-label .here-tag { color: var(--green); font-weight: 600; }
+.goal-label b { font-family: var(--display); font-size: 16px; }
+.rm-x { position: absolute; top: 50%; right: -4px; transform: translateY(-50%); width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--faint); display: grid; place-items: center; padding: 0; }
+.rm-label.left .rm-x { right: auto; left: -4px; }
+.rm-x svg { width: 13px; height: 13px; }
+
+/* ───────── Minimal glass: quieter surfaces, hairline edges, less glow ───────── */
+:root {
+  --glass: rgba(255, 255, 255, 0.045);
+  --glass-strong: rgba(255, 255, 255, 0.07);
+  --glass-border: rgba(255, 255, 255, 0.085);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --blur: blur(24px) saturate(150%);
+}
+body {
+  background:
+    radial-gradient(560px circle at 0% 0%, rgba(var(--accent-rgb), 0.09), transparent 70%),
+    radial-gradient(520px circle at 100% 75%, rgba(94, 234, 212, 0.05), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+.glass, .task, .day-item, .tabs, .seg, .input, .btn.secondary, .chip-btn, .toast {
+  box-shadow: var(--glass-edge), 0 6px 20px -14px rgba(0, 0, 0, 0.6);
+}
+.btn-icon.primary { box-shadow: 0 6px 18px -10px rgba(var(--accent-rgb), 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+.task.is-timed { box-shadow: var(--glass-edge); }

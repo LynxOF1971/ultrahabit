@@ -147,6 +147,28 @@ public class FocusTimerPlugin extends Plugin {
         call.resolve();
     }
 
+    // ── Priority task (PriorityTask.java), used by www/js/priority.js ──
+    //   prioritySet({ taskId, title, color })  prioritySet with no taskId clears it
+    //   priorityStatus() → { taskId, action, actionTask }  action: "done" pressed in the notification
+    @PluginMethod
+    public void prioritySet(PluginCall call) {
+        String taskId = call.getString("taskId");
+        if (taskId == null) PriorityTask.clear(getContext());
+        else PriorityTask.set(getContext(), taskId, call.getString("title", "Priority task"), Art.parse(call.getString("color"), FocusTimer.LIME));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void priorityStatus(PluginCall call) {
+        SharedPreferences p = PriorityTask.prefs(getContext());
+        JSObject r = new JSObject();
+        r.put("taskId", p.getString("taskId", null));
+        r.put("action", p.getString("action", null));
+        r.put("actionTask", p.getString("actionTask", null));
+        p.edit().remove("action").remove("actionTask").apply();
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void stop(PluginCall call) {
         FocusTimer.stop(getContext());

@@ -19,13 +19,23 @@ export const THEMES = [
 const KEY = 'ultrahabit-theme';
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
 
-export const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
+export const DEFAULT = 'pearl';
+export const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES.find((t) => t.id === DEFAULT);
+
+// Version 1.30 makes Pearl the default and switches everyone to it once.
+// After that, a colour picked in Settings stays.
+try {
+  if (!localStorage.getItem(KEY + '-pearl-1')) {
+    localStorage.setItem(KEY, DEFAULT);
+    localStorage.setItem(KEY + '-pearl-1', '1');
+  }
+} catch {}
 
 export function currentTheme() {
   try {
     return themeById(localStorage.getItem(KEY));
   } catch {
-    return THEMES[0];
+    return themeById(DEFAULT);
   }
 }
 

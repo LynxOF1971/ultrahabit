@@ -112,6 +112,14 @@
         <!-- Task timer: "Stop" button and the alarm at the end -->
         <receiver android:name=".FocusTimer" android:exported="false" />
 
+        <!-- Priority task: puts its notification back after a swipe, a restart or an app update -->
+        <receiver android:name=".PriorityTask" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Task timer: live countdown notification + the island over other apps -->
         <service
             android:name=".TimerService"
@@ -150,4 +158,5 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

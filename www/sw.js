@@ -1,6 +1,6 @@
 // Caches the app's own files so it opens fast and works offline.
 // Bump VERSION whenever you change any file, so phones pick up the update.
-const VERSION = 'dayline-v32';
+const VERSION = 'dayline-v33';
 const FILES = [
   './',
   './index.html',
@@ -26,6 +26,8 @@ const FILES = [
   './js/habit-look.js',
   './js/gym.js',
   './js/pomodoro.js',
+  './js/priority.js',
+  './js/roadmap.js',
   './js/version.js',
   './js/vendor/supabase.js',
   './manifest.webmanifest',
