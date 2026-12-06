@@ -1,18 +1,18 @@
 {
   "web": {
-    "version": "1.29.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.29.0/web.zip",
-    "checksum": "3df5e50a02ecb9a79f09a44628789f69a7c63ccd6d2b54c4ab64068eaa7d2b46",
-    "minNative": 29,
-    "notes": "Every task now has a Delete button. New app logo. The widget picker shows what each widget really looks like.",
-    "date": "2026-12-03T12:51:06.994Z"
+    "version": "1.30.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.30.0/web.zip",
+    "checksum": "c5f41323942e421e590fe03851c260aa7199c244986fbb576f70b4bf502d4e29",
+    "minNative": 30,
+    "notes": "Priority task: flag one task and it stays in your notifications, lock screen and island until it's done. The timer no longer pops up while you're in the app. New Roadmaps tool. Cleaner glass look, and Pearl is the new default colour.",
+    "date": "2026-12-06T21:48:04.555Z"
   },
   "apk": {
-    "versionCode": 29,
-    "version": "1.29.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.29.0/UltraHabit.apk",
-    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.29.0/UltraHabit-1.29.0.apk",
-    "notes": "Every task now has a Delete button. New app logo. The widget picker shows what each widget really looks like.",
-    "date": "2026-12-03T12:51:06.994Z"
+    "versionCode": 30,
+    "version": "1.30.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.30.0/UltraHabit.apk",
+    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.30.0/UltraHabit-1.30.0.apk",
+    "notes": "Priority task: flag one task and it stays in your notifications, lock screen and island until it's done. The timer no longer pops up while you're in the app. New Roadmaps tool. Cleaner glass look, and Pearl is the new default colour.",
+    "date": "2026-12-06T21:48:04.555Z"
   }
 }
