@@ -1,18 +1,18 @@
 {
   "web": {
-    "version": "1.31.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.31.0/web.zip",
-    "checksum": "8787c968f685d5a3281716037982bdd435be4b6b41c8cf8e06f7c4811e55c1f4",
-    "minNative": 31,
-    "notes": "New widgets: Gym, Roadmap and Pomodoro. Pomodoro now pauses, skips and starts the next round right from the notification, lock screen and widget, with a segmented progress bar. Roadmaps climb from the bottom to your goal at the top; tap any step to edit it, and drag to reorder. New see-through glass and the Google Sans Flex font.",
-    "date": "2026-12-07T00:55:53.494Z"
+    "version": "1.32.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.32.0/web.zip",
+    "checksum": "21c7ed4a9cb78ee314405a9dff7db78e2bb928dbf7cb667ed2a04269b0e9683d",
+    "minNative": 32,
+    "notes": "Namaz: prayer times for your place, an alert at each prayer (\"Allah is always watching you\") with Prayed ✓ and In 10 min buttons, a gentle check 25 min later, a live day arc and a Namaz widget. Reels counter in Settings: counts the reels and shorts you watch and warns you at your limit. Real previews for the new widgets.",
+    "date": "2026-12-07T08:54:39.157Z"
   },
   "apk": {
-    "versionCode": 31,
-    "version": "1.31.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.31.0/UltraHabit.apk",
-    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.31.0/UltraHabit-1.31.0.apk",
-    "notes": "New widgets: Gym, Roadmap and Pomodoro. Pomodoro now pauses, skips and starts the next round right from the notification, lock screen and widget, with a segmented progress bar. Roadmaps climb from the bottom to your goal at the top; tap any step to edit it, and drag to reorder. New see-through glass and the Google Sans Flex font.",
-    "date": "2026-12-07T00:55:53.494Z"
+    "versionCode": 32,
+    "version": "1.32.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.32.0/UltraHabit.apk",
+    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.32.0/UltraHabit-1.32.0.apk",
+    "notes": "Namaz: prayer times for your place, an alert at each prayer (\"Allah is always watching you\") with Prayed ✓ and In 10 min buttons, a gentle check 25 min later, a live day arc and a Namaz widget. Reels counter in Settings: counts the reels and shorts you watch and warns you at your limit. Real previews for the new widgets.",
+    "date": "2026-12-07T08:54:39.157Z"
   }
 }
