@@ -27,7 +27,7 @@
         <!-- Home-screen widget -->
         <receiver
             android:name=".DaylineWidget"
-            android:label="UltraHabit · Today"
+            android:label="UltraHabit · Tasks"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -35,78 +35,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/dayline_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".ProgressWidget"
-            android:label="UltraHabit · Progress"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_progress_info" />
-        </receiver>
-
-        <receiver
-            android:name=".HabitsWidget"
-            android:label="UltraHabit · Habits"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_habits_info" />
-        </receiver>
-
-        <receiver
-            android:name=".UpcomingWidget"
-            android:label="UltraHabit · Coming up"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_upcoming_info" />
-        </receiver>
-
-        <receiver
-            android:name=".RankWidget"
-            android:label="UltraHabit · Rank"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_rank_info" />
-        </receiver>
-
-        <receiver
-            android:name=".QuoteWidget"
-            android:label="UltraHabit · Quote"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_quote_info" />
-        </receiver>
-
-        <receiver
-            android:name=".ConsistencyWidget"
-            android:label="UltraHabit · Consistency"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_consistency_info" />
         </receiver>
 
         <receiver

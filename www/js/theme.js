@@ -22,12 +22,14 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).joi
 export const DEFAULT = 'pearl';
 export const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES.find((t) => t.id === DEFAULT);
 
-// Version 1.30 makes Pearl the default and switches everyone to it once.
+// Version 1.33 starts everyone on Pearl once more (1.30 did it the first time).
 // After that, a colour picked in Settings stays.
 try {
-  if (!localStorage.getItem(KEY + '-pearl-1')) {
+  if (!localStorage.getItem(KEY + '-pearl-2')) {
     localStorage.setItem(KEY, DEFAULT);
+    localStorage.removeItem(KEY + '-vars');
     localStorage.setItem(KEY + '-pearl-1', '1');
+    localStorage.setItem(KEY + '-pearl-2', '1');
   }
 } catch {}
 

@@ -1528,7 +1528,7 @@ function renderSettings() {
 
     <section class="panel glass settings">
       <div class="panel-head"><h2>Home-screen widgets</h2><span>Android</span></div>
-      <p class="settings-note">Long-press your home screen, tap Widgets, then UltraHabit. Choose from Today, Progress, Habits, Coming up, Rank, Quote, Consistency, Gym, Roadmap, Pomodoro and Namaz.</p>
+      <p class="settings-note">Long-press your home screen, tap Widgets, then UltraHabit. Choose from Tasks, Pomodoro, Gym, Roadmap and Namaz.</p>
     </section>
   `;
 
@@ -1740,7 +1740,7 @@ function syncWidget() {
     streak: me.streak,
     habitsDone: state.habits.filter((h) => habitValue(h.id, state.today) >= (h.target || 1)).length,
     habitsTotal: state.habits.length,
-    tasks: today.filter((t) => !t.done).slice(0, 4).map((t) => t.title),
+    tasks: today.filter((t) => !t.done).slice(0, 6).map((t) => t.title),
     username: state.user.username,
     habits: state.habits.slice(0, 5).map((h) => ({
       name: h.name,

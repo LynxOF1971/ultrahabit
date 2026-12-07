@@ -25,8 +25,7 @@ public abstract class BaseWidget extends AppWidgetProvider {
     // Widgets refreshed whenever the app saves new data.
     @SuppressWarnings("unchecked")
     static final Class<? extends BaseWidget>[] ALL = new Class[] {
-        DaylineWidget.class, ProgressWidget.class, HabitsWidget.class, UpcomingWidget.class, RankWidget.class,
-        ConsistencyWidget.class, GymWidget.class, RoadmapWidget.class, PomodoroWidget.class, NamazWidget.class,
+        DaylineWidget.class, GymWidget.class, RoadmapWidget.class, PomodoroWidget.class, NamazWidget.class,
     };
 
     // Paint this widget's tile into `a`.
@@ -102,7 +101,8 @@ public abstract class BaseWidget extends AppWidgetProvider {
         try {
             String raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null);
             JSONObject s = raw == null ? null : new JSONObject(raw);
-            Art.ACCENT = Art.parse(s == null ? null : s.optString("accent", null), Art.LIME);
+            Art.ACCENT = Art.parse(s == null ? null : s.optString("accent", null), Art.PEARL);
+            Art.corners(ctx);
             return s;
         } catch (Exception e) {
             return null;

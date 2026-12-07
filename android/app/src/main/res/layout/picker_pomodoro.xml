@@ -8,5 +8,5 @@
         android:layout_height="match_parent"
         android:contentDescription="@null"
         android:scaleType="fitCenter"
-        android:src="@drawable/widget_preview_habits" />
+        android:src="@drawable/widget_preview_pomodoro" />
 </FrameLayout>

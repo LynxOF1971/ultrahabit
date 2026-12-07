@@ -20,7 +20,8 @@
   <script>
     // Theme colour picked in Settings (js/theme.js), applied before anything shows.
     try {
-      var v = JSON.parse(localStorage.getItem('ultrahabit-theme-vars') || 'null');
+      // Until the 1.33 switch to Pearl has run, skip the saved colour so the splash is Pearl too.
+      var v = localStorage.getItem('ultrahabit-theme-pearl-2') ? JSON.parse(localStorage.getItem('ultrahabit-theme-vars') || 'null') : null;
       if (v) for (var k in v) document.documentElement.style.setProperty(k, v[k]);
     } catch (e) {}
   </script>

@@ -4,17 +4,11 @@
     <string name="title_activity_main">UltraHabit</string>
     <string name="package_name">app.dayline.tasks</string>
     <string name="custom_url_scheme">app.dayline.tasks</string>
-    <string name="widget_description">Today\'s tasks, points and streak</string>
-    <string name="widget_progress_desc">Today\'s progress ring, points and streak</string>
-    <string name="widget_habits_desc">Your habits and today\'s count</string>
-    <string name="widget_upcoming_desc">Your next planned tasks</string>
-    <string name="widget_rank_desc">Your place on the weekly rank</string>
-    <string name="widget_quote_desc">A random quote. Tap for another</string>
+    <string name="widget_description">What\'s left to do today, at a glance</string>
     <string name="widget_gym_desc">Today\'s workout and your gym week</string>
     <string name="widget_roadmap_desc">Your roadmap as a road, and the next step</string>
     <string name="widget_pomodoro_desc">Pomodoro with a live clock. Start, pause and skip right here</string>
     <string name="reels_service_desc">Counts the reels and shorts you swipe through in Instagram, YouTube, Facebook and TikTok, and warns you at your limit. It only sees scrolling in those apps, and only the count is kept, on this phone.</string>
     <string name="reels_service_label">UltraHabit reels counter</string>
     <string name="widget_namaz_desc">Next prayer, today\'s times and what you\'ve prayed</string>
-    <string name="widget_consistency_desc">Your points per day vs the top member</string>
 </resources>

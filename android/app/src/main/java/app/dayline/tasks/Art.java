@@ -24,8 +24,21 @@ final class Art {
     static final int LIME = 0xFFB8F35A, TEAL = 0xFF2BB6A3, BLUE = 0xFF3B82F6, ORANGE = 0xFFF97316,
         GREEN = 0xFF4ADE80, NEON = 0xFF6CFF3F, WHITE = 0xFFECF3EE,
         MUTED = 0x8CECF3EE, FAINT = 0x52ECF3EE, SOFT = 0xD9ECF3EE;
-    // The theme colour picked in the app's Settings (lime unless changed). Set by BaseWidget.load.
-    static int ACCENT = LIME;
+    static final int PEARL = 0xFFE9EEEC;
+    // The theme colour picked in the app's Settings (Pearl unless changed). Set by BaseWidget.load.
+    static int ACCENT = PEARL;
+    // Corner radius in dp: the phone's own widget corners (Android 12+), else 20 dp.
+    static float CORNER_DP = 20;
+
+    static void corners(android.content.Context ctx) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                float px = ctx.getResources().getDimension(android.R.dimen.system_app_widget_background_radius);
+                float d = ctx.getResources().getDisplayMetrics().density;
+                if (px > 0) CORNER_DP = Math.max(12, Math.min(32, px / d));
+            }
+        } catch (Exception ignored) {}
+    }
 
     static int parse(String hex, int fallback) {
         try {
@@ -38,6 +51,7 @@ final class Art {
     static final Typeface THIN = Typeface.create("sans-serif-thin", Typeface.NORMAL);
     static final Typeface LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL);
     static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
 
     final Bitmap bmp;
     final Canvas c;
@@ -64,8 +78,9 @@ final class Art {
     }
 
     // The tile: dark glass, light rising from the bottom, thin rim. strength 0..1.
+    // Corners match the phone's other widgets.
     void card(int glow, float strength, int blob) {
-        radius = Math.min(w, h) * 0.26f;
+        radius = Math.min(CORNER_DP * dp, Math.min(w, h) / 2f);
         Path shape = rounded(0, radius);
         Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
         base.setShader(new LinearGradient(0, 0, 0, h, 0xFF141716, 0xFF08090A, Shader.TileMode.CLAMP));
