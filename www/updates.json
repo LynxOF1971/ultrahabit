@@ -1,18 +1,18 @@
 {
   "web": {
-    "version": "1.30.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.30.0/web.zip",
-    "checksum": "c5f41323942e421e590fe03851c260aa7199c244986fbb576f70b4bf502d4e29",
-    "minNative": 30,
-    "notes": "Priority task: flag one task and it stays in your notifications, lock screen and island until it's done. The timer no longer pops up while you're in the app. New Roadmaps tool. Cleaner glass look, and Pearl is the new default colour.",
-    "date": "2026-12-06T21:48:04.555Z"
+    "version": "1.31.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.31.0/web.zip",
+    "checksum": "8787c968f685d5a3281716037982bdd435be4b6b41c8cf8e06f7c4811e55c1f4",
+    "minNative": 31,
+    "notes": "New widgets: Gym, Roadmap and Pomodoro. Pomodoro now pauses, skips and starts the next round right from the notification, lock screen and widget, with a segmented progress bar. Roadmaps climb from the bottom to your goal at the top; tap any step to edit it, and drag to reorder. New see-through glass and the Google Sans Flex font.",
+    "date": "2026-12-07T00:55:53.494Z"
   },
   "apk": {
-    "versionCode": 30,
-    "version": "1.30.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.30.0/UltraHabit.apk",
-    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.30.0/UltraHabit-1.30.0.apk",
-    "notes": "Priority task: flag one task and it stays in your notifications, lock screen and island until it's done. The timer no longer pops up while you're in the app. New Roadmaps tool. Cleaner glass look, and Pearl is the new default colour.",
-    "date": "2026-12-06T21:48:04.555Z"
+    "versionCode": 31,
+    "version": "1.31.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.31.0/UltraHabit.apk",
+    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.31.0/UltraHabit-1.31.0.apk",
+    "notes": "New widgets: Gym, Roadmap and Pomodoro. Pomodoro now pauses, skips and starts the next round right from the notification, lock screen and widget, with a segmented progress bar. Roadmaps climb from the bottom to your goal at the top; tap any step to edit it, and drag to reorder. New see-through glass and the Google Sans Flex font.",
+    "date": "2026-12-07T00:55:53.494Z"
   }
 }
