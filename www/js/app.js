@@ -3,7 +3,7 @@ import { config } from './config.js';
 import * as D from './dates.js';
 import { RULES, summarize, countsFromTasks, scoreDays } from './scoring.js';
 import { updateWidget } from './widget.js';
-import { syncReminders, notificationsAvailable, notificationPermission, sendTestNotification, ensureNotifications } from './notify.js';
+import { syncReminders, notificationsAvailable, notificationPermission, sendTestNotification, ensureNotifications, onNotificationAction, snoozeNamaz, cancelSnooze } from './notify.js';
 import * as timer from './timer.js';
 import { THEMES, currentTheme, setTheme, applyTheme } from './theme.js';
 
@@ -19,6 +19,8 @@ import * as gym from './gym.js';
 import * as pomo from './pomodoro.js';
 import * as priority from './priority.js';
 import * as roadmap from './roadmap.js';
+import * as namaz from './namaz.js';
+import * as reels from './reels.js';
 
 let $view = document.getElementById('view'); // screens draw into a draft copy, see render()
 const $nav = document.getElementById('nav');
@@ -73,6 +75,10 @@ const icon = {
   play: svg('<path d="M8 5.5v13l10.5-6.5z"/>', 'width="20" height="20" stroke-width="2.2"'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 'width="18" height="18" stroke-width="2.4"'),
   road: svg('<path d="M4 21c4-4 0-8 4-11s8-2 8-7M14 21c2-3 6-4 6-8"/><circle cx="16" cy="3" r="1"/>', 'width="20" height="20"'),
+  mosque: svg('<path d="M12 3c2.5 2 5 3.6 5 6.5V11H7V9.5C7 6.6 9.5 5 12 3zM5 11h14v10H5zM10 21v-4a2 2 0 0 1 4 0v4M3 21h18M12 3V1.5"/>', 'width="19" height="19"'),
+  eye: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 'width="20" height="20"'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', 'width="18" height="18"'),
+  pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', 'width="18" height="18"'),
   up: svg('<path d="M12 19V5M6 11l6-6 6 6"/>', 'width="18" height="18"'),
   down: svg('<path d="M12 5v14M6 13l6 6 6-6"/>', 'width="18" height="18"'),
   grip: svg('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>', 'width="18" height="18" stroke-width="3"'),
@@ -205,7 +211,7 @@ function getAppHint() {
 
 function route() {
   const r = location.hash.replace('#', '');
-  return ['today', 'past', 'future', 'habits', 'gym', 'roadmap', 'profile', 'rank', 'points', 'settings'].includes(r) ? r : 'today';
+  return ['today', 'past', 'future', 'habits', 'gym', 'roadmap', 'namaz', 'profile', 'rank', 'points', 'settings'].includes(r) ? r : 'today';
 }
 
 // ───────────────────────── derived data ─────────────────────────
@@ -449,7 +455,7 @@ function tabs(active, s) {
 }
 
 function renderNav(r) {
-  const active = ['today', 'past', 'future'].includes(r) ? 'tasks' : ['points', 'settings'].includes(r) ? 'profile' : r === 'gym' || r === 'roadmap' ? 'habits' : r;
+  const active = ['today', 'past', 'future'].includes(r) ? 'tasks' : ['points', 'settings'].includes(r) ? 'profile' : r === 'gym' || r === 'roadmap' || r === 'namaz' ? 'habits' : r;
   const link = (id, href, label, ic) =>
     `<a href="${href}" ${active === id ? 'aria-current="page"' : ''} aria-label="${label}">${ic}<span class="lbl">${label}</span></a>`;
   morph($nav, `<div class="tabbar-inner" data-pill="nav">
@@ -801,11 +807,165 @@ function renderHabits() {
       </form>
     </details>
 
-    <div class="section-head"><h2>Focus & training</h2></div>
+    <div class="section-head"><h2>Faith, focus & training</h2></div>
+    ${namazCard()}
     ${focusCard()}
     ${gymCard()}
     ${roadmapCard()}
     <p class="footnote">${icon.lock}<span>Habits are just for you. Nobody else sees them, and they don't change your points or rank.</span></p>
+  `;
+}
+
+// Namaz card on the Habits screen: the next prayer and today's five dots.
+function namazCard() {
+  const has = namaz.hasPlace();
+  const nx = has ? namaz.next(state.today, D.addDays(state.today, 1)) : null;
+  const done = namaz.prayedOn(state.today);
+  const count = done.filter(Boolean).length;
+  return `<a class="tool glass tool-link namaz-tool" href="#namaz" style="--hc:#5eead4">
+    <div class="tool-head">
+      <span class="h-icon solid">${icon.mosque}</span>
+      <span class="h-text"><b>Namaz</b><small>${nx ? `${esc(nx.name)} at ${esc(namaz.clock(nx.at))} · in <span data-namaz-until="${nx.at.getTime()}">${namaz.until(nx.at)}</span>` : 'Prayer times and alerts. Set your place.'}</small></span>
+      <span class="namaz-mini" title="${count} of 5 prayed today">${done.map((d) => `<i class="${d ? 'on' : ''}"></i>`).join('')}</span>
+    </div>
+  </a>`;
+}
+
+// ── Namaz ──
+
+// The day as an arc from Fajr to Isha, with each prayer on it and the sun (or moon) now.
+function namazArc(list, now) {
+  if (!list.length) return '';
+  const start = list[0].at.getTime() - 40 * 60000, end = list[4].at.getTime() + 60 * 60000;
+  const W = 320, H = 120, cx = W / 2, cy = H - 8, R = 140;
+  const pos = (t) => {
+    const f = Math.max(0, Math.min(1, (t - start) / (end - start)));
+    const a = Math.PI * (1 - f);
+    return [cx + R * Math.cos(a), cy - R * 0.72 * Math.sin(a)];
+  };
+  const nowT = now.getTime();
+  const [sx, sy] = pos(nowT);
+  const night = nowT < start || nowT > end;
+  const pts = list
+    .map((p) => {
+      const [x, y] = pos(p.at.getTime());
+      return `<circle class="arc-dot ${p.at <= now ? 'past' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/>
+        <text class="arc-name" x="${x.toFixed(1)}" y="${(y + 18).toFixed(1)}">${esc(p.name === "Jumu'ah" ? 'Jumu.' : p.name)}</text>`;
+    })
+    .join('');
+  // the walked part of the arc
+  const f = Math.max(0, Math.min(1, (nowT - start) / (end - start)));
+  const arcPath = (to) => {
+    let d = '';
+    for (let k = 0; k <= 40; k++) {
+      const [x, y] = pos(start + ((end - start) * to * k) / 40);
+      d += `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    return d;
+  };
+  return `<svg class="namaz-arc" viewBox="0 0 ${W} ${H + 14}" aria-hidden="true">
+    <path class="arc-track" d="${arcPath(1)}"/>
+    ${f > 0 ? `<path class="arc-walk" d="${arcPath(f)}"/>` : ''}
+    ${pts}
+    ${night ? '' : `<circle class="arc-sun-glow" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="13"/><circle class="arc-sun" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="7"/>`}
+  </svg>`;
+}
+
+function renderNamaz() {
+  const s = namaz.load();
+  const has = namaz.hasPlace(s);
+  const today = state.today, tomorrow = D.addDays(today, 1);
+  const now = new Date();
+  const list = has ? namaz.prayersFor(today, s) : [];
+  const nx = has ? namaz.next(today, tomorrow, now, s) : null;
+  const cur = has ? namaz.current(today, now, s) : null;
+  const done = namaz.prayedOn(today, s);
+  const count = done.filter(Boolean).length;
+  const streak = namaz.streak(today, D.addDays, s);
+  const msgIndex = (state.namazMsg ?? new Date().getDate()) % namaz.MESSAGES.length;
+  const onPhone = notificationsAvailable();
+  const sunrise = has ? namaz.sunriseFor(today, s) : null;
+
+  $view.innerHTML = `
+    <header class="page-head">
+      <a class="back" href="#habits">${icon.back}Habits</a>
+      <h1>Namaz</h1>
+      <p class="lede">${has ? `${esc(s.place || 'Your location')} · ${esc(namaz.METHODS[s.method].name)}${s.asr === 'hanafi' ? ' · Hanafi Asr' : ''}` : 'Set your place to get prayer times and alerts.'}</p>
+    </header>
+
+    ${
+      has && nx
+        ? `<section class="namaz-hero">
+            ${namazArc(list, now)}
+            <p class="caps">${cur && !done[cur.i] ? `Now · ${esc(cur.name)} time` : 'Next prayer'}</p>
+            <h2 class="namaz-next">${esc(cur && !done[cur.i] ? cur.name : nx.name)}</h2>
+            <p class="namaz-when">${
+              cur && !done[cur.i]
+                ? `Started at ${esc(namaz.clock(cur.at))}. ${esc(nx.name)} in <b data-namaz-until="${nx.at.getTime()}">${namaz.until(nx.at, now)}</b>`
+                : `${esc(namaz.clock(nx.at))}${nx.day !== today ? ' tomorrow' : ''} · in <b data-namaz-until="${nx.at.getTime()}">${namaz.until(nx.at, now)}</b>`
+            }</p>
+            ${cur && !done[cur.i] ? `<button class="hero-btn namaz-pray-now" data-act="namaz-pray" data-i="${cur.i}">${icon.check}I prayed ${esc(cur.name)}</button>` : ''}
+          </section>`
+        : ''
+    }
+
+    <button class="namaz-msg glass" data-act="namaz-msg" aria-label="Show another reminder">
+      <span class="namaz-eye">${icon.eye}</span>
+      <span><b>${esc(namaz.MESSAGES[msgIndex])}</b><small>Tap for another reminder</small></span>
+    </button>
+
+    ${
+      has
+        ? `<div class="section-head"><h2>Today</h2><span class="namaz-count">${count}/5 prayed${streak ? ` · ${streak}-day streak` : ''}</span></div>
+          <ul class="list namaz-list">
+            ${list
+              .map((p) => {
+                const isNow = cur && cur.i === p.i;
+                const future = p.at > now;
+                const missed = !future && !done[p.i] && !isNow;
+                return `<li class="namaz-row glass ${done[p.i] ? 'done' : ''} ${isNow ? 'now' : ''} ${missed ? 'missed' : ''}">
+                  <span class="namaz-time"><b>${esc(namaz.clock(p.at))}</b><small>${esc(p.name)}</small></span>
+                  <span class="namaz-state">${done[p.i] ? 'Prayed' : isNow ? 'Now' : missed ? 'Qaza: pray it when you can' : `in ${namaz.until(p.at, now)}`}</span>
+                  <button class="namaz-check" data-act="namaz-pray" data-i="${p.i}" aria-pressed="${done[p.i]}" aria-label="${done[p.i] ? 'Not prayed' : 'Prayed'}: ${esc(p.name)}" ${future && !done[p.i] ? 'disabled' : ''}>${icon.check}</button>
+                </li>`;
+              })
+              .join('')}
+          </ul>
+          ${sunrise ? `<p class="footnote">${icon.sun}<span>Sunrise ${esc(namaz.clock(sunrise))}. Fajr ends then.</span></p>` : ''}`
+        : ''
+    }
+
+    <section class="panel glass settings namaz-settings">
+      <div class="panel-head"><h2>Place</h2><span>${has ? esc(s.place || '') : 'Not set'}</span></div>
+      <div class="btn-row" style="margin-top:10px"><button class="btn secondary" data-act="namaz-locate">${icon.pin}Use my location</button></div>
+      <label class="field-label" for="namaz-city">Or pick a city</label>
+      <select id="namaz-city" class="input" data-act="namaz-city">
+        <option value="">Choose…</option>
+        ${namaz.CITIES.map((c) => `<option value="${esc(c[0])}" ${s.place === c[0] ? 'selected' : ''}>${esc(c[0])}</option>`).join('')}
+      </select>
+      <label class="field-label" for="namaz-method">Calculation method</label>
+      <select id="namaz-method" class="input" data-act="namaz-method">
+        ${Object.entries(namaz.METHODS).map(([id, m]) => `<option value="${id}" ${s.method === id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+      </select>
+      <p class="field-label">Asr time</p>
+      <div class="seg seg-flush" role="group" aria-label="Asr time">
+        <button type="button" data-act="namaz-asr" data-value="standard" aria-pressed="${s.asr !== 'hanafi'}">Standard</button>
+        <button type="button" data-act="namaz-asr" data-value="hanafi" aria-pressed="${s.asr === 'hanafi'}">Hanafi</button>
+      </div>
+    </section>
+
+    <section class="panel glass settings">
+      <div class="panel-head"><h2>Alerts</h2></div>
+      <label class="switch-row">
+        <span class="grow"><b>Alert at each prayer time</b><small>With “Allah is always watching you”, and Prayed ✓ / In 10 min buttons</small></span>
+        <input type="checkbox" class="toggle-switch" data-act="namaz-alerts" ${s.alerts ? 'checked' : ''}>
+      </label>
+      <label class="switch-row ${s.alerts ? '' : 'is-off'}">
+        <span class="grow"><b>Check 25 min later</b><small>“Have you prayed?” if it isn't marked yet</small></span>
+        <input type="checkbox" class="toggle-switch" data-act="namaz-nudge" ${s.nudge ? 'checked' : ''} ${s.alerts ? '' : 'disabled'}>
+      </label>
+      ${onPhone ? `<div class="btn-row" style="margin-top:12px"><button class="btn secondary" data-act="namaz-test">${icon.bell}Try an alert</button></div>` : `<p class="settings-note">Alerts work in the UltraHabit Android app.</p>`}
+    </section>
   `;
 }
 
@@ -1235,6 +1395,36 @@ function renderProfile() {
 
 // ───────────────────────── settings ─────────────────────────
 
+// Fills the Reels counter panel in Settings (needs the phone's answer, so it comes after drawing).
+async function fillReels() {
+  const box = document.getElementById('reels-body');
+  if (!box || !reels.available()) return;
+  const st = await reels.status();
+  const label = document.getElementById('reels-state');
+  if (!st) return;
+  if (label) label.textContent = st.enabled && st.on ? 'On' : 'Off';
+  box.innerHTML = st.enabled
+    ? `<div class="reels-count"><b>${st.count}</b><span>reels today · warning every ${st.limit}</span></div>
+       <label class="switch-row"><span class="grow"><b>Count reels</b><small>Pause it without turning the service off</small></span>
+         <input type="checkbox" class="toggle-switch" data-act="reels-on" ${st.on ? 'checked' : ''}></label>
+       <div class="reels-limit"><span class="grow">Warn me after</span>
+         <button class="btn-icon" data-act="reels-limit" data-d="-5" aria-label="5 fewer" ${st.limit <= 5 ? 'disabled' : ''}>${icon.minus}</button>
+         <output>${st.limit}</output>
+         <button class="btn-icon" data-act="reels-limit" data-d="5" aria-label="5 more" ${st.limit >= 100 ? 'disabled' : ''}>${icon.plus}</button>
+         <span>reels</span></div>
+       <label class="switch-row"><span class="grow"><b>Also close the app</b><small>Go back to the home screen at the limit</small></span>
+         <input type="checkbox" class="toggle-switch" data-act="reels-leave" ${st.leave ? 'checked' : ''}></label>`
+    : `<ol class="reels-steps settings-note">
+         <li>Tap <b>Turn on</b>, open <b>Installed apps</b> (or Downloaded apps), pick <b>UltraHabit reels counter</b> and switch it on.</li>
+         <li>If Android says it's a restricted setting: tap <b>App info</b> below, open the ⋮ menu, choose <b>Allow restricted settings</b>, then try again.</li>
+       </ol>
+       <p class="settings-note">It only sees scrolling in those four apps. Nothing you watch is read or sent anywhere; only the count is kept, on this phone.</p>
+       <div class="btn-row" style="margin-top:12px">
+         <button class="btn primary" data-act="reels-enable">Turn on</button>
+         <button class="btn secondary" data-act="reels-appinfo">App info</button>
+       </div>`;
+}
+
 function renderSettings() {
   const st = getSettings();
   const onPhone = notificationsAvailable();
@@ -1287,6 +1477,12 @@ function renderSettings() {
       ${row('night', 'End-of-day alert · 23:01', 'Red alert with how many tasks are left before midnight', off)}
     </section>
 
+    <section class="panel glass settings" id="reels-panel">
+      <div class="panel-head"><h2>Reels counter</h2><span id="reels-state">${reels.available() ? 'Checking…' : 'Android app only'}</span></div>
+      <p class="settings-note">Counts the reels and shorts you swipe through in Instagram, YouTube, Facebook and TikTok, and warns you when you reach your limit.</p>
+      <div id="reels-body">${reels.available() ? '' : '<p class="settings-note">Works in the UltraHabit Android app.</p>'}</div>
+    </section>
+
     <section class="panel glass settings">
       <div class="panel-head"><h2>Quote notifications</h2><span>${st.quotes === 'three' ? '9:30 · 14:30 · 19:30' : st.quotes === 'once' ? '9:30' : 'Off'}</span></div>
       <p class="settings-note">A short quote to keep you going, different every time.</p>
@@ -1332,10 +1528,11 @@ function renderSettings() {
 
     <section class="panel glass settings">
       <div class="panel-head"><h2>Home-screen widgets</h2><span>Android</span></div>
-      <p class="settings-note">Long-press your home screen, tap Widgets, then UltraHabit. Choose from Today, Progress, Habits, Coming up, Rank, Quote and Consistency.</p>
+      <p class="settings-note">Long-press your home screen, tap Widgets, then UltraHabit. Choose from Today, Progress, Habits, Coming up, Rank, Quote, Consistency, Gym, Roadmap, Pomodoro and Namaz.</p>
     </section>
   `;
 
+  setTimeout(fillReels, 0);
   if (onPhone) {
     Promise.all([timer.health(), timer.cameraSpot()]).then(([h, cam]) => {
       const box = document.getElementById('timer-check');
@@ -1528,6 +1725,7 @@ function syncWidget() {
     tasks: state.tasks,
     settings: getSettings(),
     workouts: gym.reminders([state.today, D.addDays(state.today, 1)]),
+    prayers: namaz.plan([state.today, D.addDays(state.today, 1)]),
   });
   const today = sections().today;
   // Finished tasks keep counting after you delete them, like their points do.
@@ -1554,6 +1752,7 @@ function syncWidget() {
     rank: widgetRank(),
     graph: widgetGraph(),
     gym: widgetGym(),
+    namaz: widgetNamaz(),
     roadmap: widgetRoadmap(),
     accent: currentTheme().hex,
   });
@@ -1573,6 +1772,20 @@ function widgetGym() {
       done: d.done,
       today: d.day === state.today,
     })),
+  };
+}
+
+// Today's prayer times for the Namaz widget (null until a place is set).
+function widgetNamaz() {
+  if (!namaz.hasPlace()) return null;
+  const tomorrow = D.addDays(state.today, 1);
+  const list = namaz.prayersFor(state.today);
+  return {
+    place: namaz.load().place,
+    prayed: namaz.prayedOn(state.today),
+    times: list.map((p) => ({ n: p.name, t: namaz.clock(p.at), ms: p.at.getTime() })),
+    tomorrowFajr: namaz.prayersFor(tomorrow)[0]?.at.getTime() || 0,
+    tomorrowFajrText: namaz.prayersFor(tomorrow)[0] ? namaz.clock(namaz.prayersFor(tomorrow)[0].at) : '',
   };
 }
 
@@ -1646,6 +1859,7 @@ function drawScreen() {
     habits: renderHabits,
     gym: renderGym,
     roadmap: renderRoadmap,
+    namaz: renderNamaz,
     profile: renderProfile,
     rank: renderRank,
     points: renderPoints,
@@ -1857,6 +2071,56 @@ const actions = {
     render();
   },
   'roadmap-edit': (el) => roadmapStepSheet(el.dataset.id),
+  'reels-enable': () => {
+    toast('Find “UltraHabit reels counter” and switch it on.');
+    reels.openSettings();
+  },
+  'reels-appinfo': () => reels.openAppInfo(),
+  'reels-limit': async (el) => {
+    const st = await reels.status();
+    if (!st) return;
+    await reels.set({ limit: Math.max(5, Math.min(100, st.limit + Number(el.dataset.d))) });
+    fillReels();
+  },
+  'namaz-pray': (el) => {
+    const i = Number(el.dataset.i);
+    const was = namaz.prayedOn(state.today)[i];
+    const list = namaz.setPrayed(state.today, i, !was);
+    if (!was) {
+      cancelSnooze();
+      const all = list.every(Boolean);
+      toast(all ? 'All five prayed today. MashaAllah! 🤲' : `${namaz.PRAYERS[i]} prayed. May Allah accept it. 🤲`);
+    }
+    render();
+  },
+  'namaz-msg': () => {
+    state.namazMsg = ((state.namazMsg ?? new Date().getDate()) + 1) % namaz.MESSAGES.length;
+    render();
+  },
+  'namaz-asr': (el) => {
+    namaz.update({ asr: el.dataset.value });
+    render();
+  },
+  'namaz-locate': () => {
+    if (!navigator.geolocation) return toast('Location is not available here. Pick a city.');
+    toast('Finding your location…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Math.round(pos.coords.latitude * 1000) / 1000, lng = Math.round(pos.coords.longitude * 1000) / 1000;
+        namaz.update({ lat, lng, place: `My location (${lat.toFixed(2)}, ${lng.toFixed(2)})` });
+        toast('Prayer times set for where you are.');
+        if (notificationsAvailable()) ensureNotifications().catch(() => {});
+        render();
+      },
+      () => toast('Could not get your location. Allow location for UltraHabit, or pick a city.'),
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 6 * 3600 * 1000 }
+    );
+  },
+  'namaz-test': () => {
+    const nx = namaz.next(state.today, D.addDays(state.today, 1));
+    snoozeNamaz(`🕌 ${nx ? nx.name : 'Prayer'} · test`, `It's time to pray. ${namaz.MESSAGES[0]}`, { kind: 'namaz', day: state.today, prayer: nx ? nx.i : 0, test: true }, 0.05);
+    toast('A test alert pops up in a few seconds.');
+  },
   'roadmap-reorder': () => {
     state.rmReorder = true;
     render();
@@ -2163,6 +2427,31 @@ document.addEventListener('change', (e) => {
     if (e.target.dataset.key === 'notifications') updater.watchInBackground(e.target.checked, currentTheme().hex);
     render();
   }
+  if (e.target.matches('[data-act="reels-on"]')) reels.set({ on: e.target.checked }).then(fillReels);
+  if (e.target.matches('[data-act="reels-leave"]')) reels.set({ leave: e.target.checked }).then(fillReels);
+  if (e.target.matches('[data-act="namaz-city"]') && e.target.value) {
+    const c = namaz.CITIES.find((x) => x[0] === e.target.value);
+    if (c) {
+      const m = namaz.methodForCity(c[0]);
+      namaz.update({ lat: c[1], lng: c[2], place: c[0], ...m });
+      toast(`${c[0]}: ${namaz.METHODS[m.method].name}${m.asr === 'hanafi' ? ', Hanafi Asr' : ''}. You can change it below.`);
+    }
+    if (notificationsAvailable()) ensureNotifications().catch(() => {});
+    render();
+  }
+  if (e.target.matches('[data-act="namaz-method"]')) {
+    namaz.update({ method: e.target.value });
+    render();
+  }
+  if (e.target.matches('[data-act="namaz-alerts"]')) {
+    namaz.update({ alerts: e.target.checked });
+    if (e.target.checked && notificationsAvailable()) ensureNotifications().catch(() => {});
+    render();
+  }
+  if (e.target.matches('[data-act="namaz-nudge"]')) {
+    namaz.update({ nudge: e.target.checked });
+    render();
+  }
   if (e.target.matches('[data-act="gym-time"]')) {
     gym.setRemindAt(e.target.value);
     syncWidget(); // re-plans the reminders
@@ -2208,6 +2497,39 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => {
   if (D.today() !== state.today) refresh();
 }, 60 * 1000);
+
+// Namaz countdowns tick every second; when a prayer time arrives, the screen redraws.
+setInterval(() => {
+  const els = document.querySelectorAll('[data-namaz-until]');
+  if (!els.length) return;
+  const now = Date.now();
+  let passed = false;
+  els.forEach((el) => {
+    const t = Number(el.dataset.namazUntil);
+    if (t <= now) passed = true;
+    else el.textContent = namaz.until(new Date(t), new Date(now));
+  });
+  if (passed && state.user && document.visibilityState === 'visible') render();
+}, 1000);
+
+// "Prayed ✓" / "In 10 min" on a Namaz alert.
+onNotificationAction(({ actionId, extra }) => {
+  if (extra?.kind !== 'namaz') return;
+  const i = Number(extra.prayer) || 0;
+  const day = extra.day || state.today;
+  const name = namaz.prayersFor(day)[i]?.name || namaz.PRAYERS[i];
+  if (actionId === 'prayed') {
+    namaz.setPrayed(day, i, true);
+    toast(`${name} prayed. May Allah accept it. 🤲`);
+  } else if (actionId === 'snooze') {
+    snoozeNamaz(`🕌 ${name} · reminder`, `Allah is always watching you. Time to pray ${name}.`, extra, 10);
+    toast(`We'll remind you about ${name} in 10 minutes.`);
+  }
+  if (state.user) {
+    if (location.hash !== '#namaz') location.hash = '#namaz';
+    else render();
+  }
+});
 
 // ───────────────────────── online / offline ─────────────────────────
 

@@ -1552,3 +1552,65 @@ button.rm-label:active { background: rgba(255, 255, 255, 0.06); }
 .rm-move { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .rm-move .chip-btn { flex: 1; justify-content: center; }
 .rm-move .chip-btn:disabled { opacity: 0.4; }
+
+/* ── Namaz ── */
+.namaz-mini { display: flex; gap: 4px; }
+.namaz-mini i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--hc) 22%, transparent); }
+.namaz-mini i.on { background: var(--hc); box-shadow: 0 0 8px var(--hc); }
+.namaz-hero {
+  margin: 8px var(--gutter) 0; padding: 18px 20px 22px; border-radius: 36px; text-align: center; position: relative; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(94, 234, 212, 0.20), transparent 60%), linear-gradient(180deg, rgba(20, 40, 38, 0.7), rgba(6, 10, 9, 0.9));
+  border: 1px solid rgba(94, 234, 212, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.namaz-arc { width: 100%; max-width: 360px; height: auto; display: block; margin: 0 auto 4px; overflow: visible; }
+.namaz-arc .arc-track { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
+.namaz-arc .arc-walk { fill: none; stroke: #5eead4; stroke-width: 2.5; stroke-linecap: round; filter: drop-shadow(0 0 5px rgba(94, 234, 212, 0.6)); }
+.namaz-arc .arc-dot { fill: #0b1110; stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.5; }
+.namaz-arc .arc-dot.past { fill: #5eead4; stroke: none; }
+.namaz-arc .arc-name { fill: var(--muted); font-size: 10px; text-anchor: middle; font-family: var(--body); }
+.namaz-arc .arc-sun { fill: #ffe7a3; }
+.namaz-arc .arc-sun-glow { fill: rgba(255, 231, 163, 0.25); animation: sun-breathe 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes sun-breathe { 50% { transform: scale(1.35); opacity: 0.5; } }
+.namaz-hero .caps { margin: 6px 0 0; color: #5eead4; }
+.namaz-next { margin: 2px 0 0; font-family: var(--display); font-stretch: 122%; font-size: 44px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.05; }
+.namaz-when { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+.namaz-when b { color: var(--text); font-variant-numeric: tabular-nums; }
+.namaz-pray-now { margin-top: 16px; background: #5eead4; color: #042420; }
+.namaz-msg {
+  margin: 14px var(--gutter) 0; width: calc(100% - 2 * var(--gutter)); display: flex; align-items: center; gap: 14px; text-align: left;
+  padding: 16px 18px; border-radius: 28px; color: inherit; cursor: pointer;
+}
+.namaz-msg b { display: block; font-family: var(--display); font-stretch: 108%; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.namaz-msg small { display: block; margin-top: 4px; font-size: 12px; color: var(--faint); }
+.namaz-eye { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; color: #5eead4; background: rgba(94, 234, 212, 0.12); }
+.namaz-count { font-size: 13px; color: #5eead4; font-weight: 600; }
+.namaz-list { display: flex; flex-direction: column; gap: 8px; }
+.namaz-row { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 18px; border-radius: 26px; }
+.namaz-time { display: flex; flex-direction: column; min-width: 86px; }
+.namaz-time b { font-family: var(--display); font-stretch: 110%; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.namaz-time small { font-size: 12.5px; color: var(--muted); }
+.namaz-state { flex: 1; font-size: 13px; color: var(--faint); }
+.namaz-row.now { border-color: rgba(94, 234, 212, 0.45); box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.25), 0 10px 30px -14px rgba(94, 234, 212, 0.6); }
+.namaz-row.now .namaz-state { color: #5eead4; font-weight: 600; }
+.namaz-row.missed .namaz-state { color: var(--amber); }
+.namaz-row.done .namaz-state { color: #5eead4; }
+.namaz-check {
+  width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center; padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.04); color: transparent;
+  transition: transform 0.45s var(--spring), background-color 0.25s;
+}
+.namaz-check:not(:disabled):active { transform: scale(0.85); }
+.namaz-check:disabled { opacity: 0.35; }
+.namaz-row.now .namaz-check { border-color: #5eead4; color: rgba(94, 234, 212, 0.5); }
+.namaz-check[aria-pressed='true'] { background: #5eead4; border-color: transparent; color: #042420; box-shadow: 0 0 16px rgba(94, 234, 212, 0.5); animation: check-pop 0.5s var(--spring); }
+@keyframes check-pop { 0% { transform: scale(0.6); } 100% { transform: scale(1); } }
+.namaz-settings select.input { width: 100%; appearance: none; -webkit-appearance: none; margin-bottom: 4px; }
+.namaz-settings .seg { margin-top: 6px; }
+.namaz-settings .field-label { margin-top: 12px; display: block; }
+
+/* ── Reels counter (Settings) ── */
+.reels-count { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; }
+.reels-count b { font-family: var(--display); font-stretch: 122%; font-size: 40px; font-weight: 750; line-height: 1; }
+.reels-count span { color: var(--muted); font-size: 14px; }
+.reels-limit { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.reels-limit output { min-width: 44px; text-align: center; font-family: var(--display); font-weight: 700; font-size: 20px; }

@@ -22,6 +22,16 @@ const ID_MAX = 7999;
 
 const CHANNELS = [
   {
+    id: 'ultrahabit-namaz',
+    name: 'Namaz',
+    description: 'At each prayer time, and a gentle check if you have not prayed yet',
+    importance: 5,
+    visibility: 1,
+    lights: true,
+    lightColor: '#5EEAD4',
+    vibration: true,
+  },
+  {
     id: 'ultrahabit-gym',
     name: 'Workout reminders',
     description: "Your gym plan's workout on training days",
@@ -76,13 +86,25 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // Pure planning step, so it can be tested without a phone.
 // tasksByDay: { 'YYYY-MM-DD': [{ title, done }] } for today and tomorrow.
 // workouts: { 'YYYY-MM-DD': { at: 'HH:MM', title, body } } from the gym plan (js/gym.js).
-export function planReminders({ now, days, tasksByDay, workouts = {}, settings = DEFAULT_SETTINGS, quotes = QUOTES, random = Math.random }) {
+export function planReminders({ now, days, tasksByDay, workouts = {}, prayers = [], settings = DEFAULT_SETTINGS, quotes = QUOTES, random = Math.random }) {
   const out = [];
-  if (!settings.notifications) return out;
   let id = ID_BASE;
   const add = (n) => {
-    if (n.at > now && id < ID_MAX) out.push({ id: id++, ...n });
+    if (n.at > now && id < ID_MAX - 2) out.push({ id: id++, ...n });
   };
+  // Namaz alerts have their own switch on the Namaz screen, so they come first and
+  // don't depend on the task reminders being on.
+  for (const p of prayers) {
+    add({
+      at: p.at,
+      channelId: 'ultrahabit-namaz',
+      title: p.title,
+      body: p.body,
+      namaz: true,
+      extra: { kind: 'namaz', day: p.day, prayer: p.prayer },
+    });
+  }
+  if (!settings.notifications) return out;
 
   for (const day of days) {
     const tasks = tasksByDay[day] || [];
@@ -167,6 +189,11 @@ function setup(p) {
       if (perm.display !== 'granted') perm = await p.requestPermissions();
       if (perm.display !== 'granted') return false;
       for (const ch of CHANNELS) await p.createChannel(ch).catch(() => {});
+      await p
+        .registerActionTypes({
+          types: [{ id: 'namaz', actions: [{ id: 'prayed', title: 'Prayed ✓' }, { id: 'snooze', title: 'In 10 min' }] }],
+        })
+        .catch(() => {});
       return true;
     })().catch(() => false);
   }
@@ -175,12 +202,13 @@ function setup(p) {
 
 async function cancelOurs(p) {
   const { notifications = [] } = await p.getPending();
-  const ours = notifications.filter((n) => n.id >= ID_BASE && n.id <= ID_MAX).map((n) => ({ id: n.id }));
+  // (not the "In 10 min" snooze or the test notification, which sit at the top of the range)
+  const ours = notifications.filter((n) => n.id >= ID_BASE && n.id < ID_MAX - 1).map((n) => ({ id: n.id }));
   if (ours.length) await p.cancel({ notifications: ours });
 }
 
 // signedIn false → remove all reminders (someone signed out).
-export async function syncReminders({ signedIn, today, tomorrow, tasks, workouts = {}, settings = DEFAULT_SETTINGS }) {
+export async function syncReminders({ signedIn, today, tomorrow, tasks, workouts = {}, prayers = [], settings = DEFAULT_SETTINGS }) {
   const p = getPlugin();
   if (!p) return;
 
@@ -190,14 +218,14 @@ export async function syncReminders({ signedIn, today, tomorrow, tasks, workouts
       .filter((t) => t.due_date === d && !t.dropped)
       .map((t) => ({ title: t.title, done: !!t.done }));
   }
-  const key = JSON.stringify({ signedIn, today, tasksByDay, workouts, settings, color: currentTheme().hex });
+  const key = JSON.stringify({ signedIn, today, tasksByDay, workouts, prayers, settings, color: currentTheme().hex });
   if (key === lastKey) return; // nothing changed since the last plan
   lastKey = key;
 
   try {
     if (!signedIn) return await cancelOurs(p);
     if (!(await setup(p))) return;
-    const plan = planReminders({ now: new Date(), days: [today, tomorrow], tasksByDay, workouts, settings });
+    const plan = planReminders({ now: new Date(), days: [today, tomorrow], tasksByDay, workouts, prayers, settings });
     await cancelOurs(p);
     if (!plan.length) return;
     await p.schedule({
@@ -208,13 +236,56 @@ export async function syncReminders({ signedIn, today, tomorrow, tasks, workouts
         largeBody: n.body,
         channelId: n.channelId,
         smallIcon: 'ic_stat_dayline',
-        iconColor: n.red ? '#EF4444' : currentTheme().hex,
+        iconColor: n.red ? '#EF4444' : n.namaz ? '#5EEAD4' : currentTheme().hex,
         schedule: { at: n.at, allowWhileIdle: true },
+        ...(n.namaz ? { actionTypeId: 'namaz', extra: n.extra } : {}),
       })),
     });
   } catch {
     lastKey = ''; // try again next time
   }
+}
+
+// Buttons pressed on a notification (Namaz "Prayed ✓" / "In 10 min"). fn({ actionId, extra })
+let actionHooked = false;
+export function onNotificationAction(fn) {
+  const p = getPlugin();
+  if (!p || actionHooked) return;
+  actionHooked = true;
+  p.addListener('localNotificationActionPerformed', (e) => {
+    try {
+      fn({ actionId: e.actionId, extra: e.notification?.extra || {} });
+    } catch {}
+  });
+}
+
+// One more Namaz alert in a few minutes ("In 10 min").
+export async function snoozeNamaz(title, body, extra, minutes = 10) {
+  const p = getPlugin();
+  if (!p || !(await setup(p))) return;
+  await p
+    .schedule({
+      notifications: [
+        {
+          id: ID_MAX - 1,
+          title,
+          body,
+          largeBody: body,
+          channelId: 'ultrahabit-namaz',
+          smallIcon: 'ic_stat_dayline',
+          iconColor: '#5EEAD4',
+          actionTypeId: 'namaz',
+          extra,
+          schedule: { at: new Date(Date.now() + minutes * 60000), allowWhileIdle: true },
+        },
+      ],
+    })
+    .catch(() => {});
+}
+
+// Removes a waiting Namaz alert (after "Prayed" in the app).
+export async function cancelSnooze() {
+  await getPlugin()?.cancel({ notifications: [{ id: ID_MAX - 1 }] }).catch(() => {});
 }
 
 // ───────── for the Settings page ─────────

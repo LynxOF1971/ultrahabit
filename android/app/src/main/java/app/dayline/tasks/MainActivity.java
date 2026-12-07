@@ -13,6 +13,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdatePlugin.class);
         // The task timer's live countdown notification.
         registerPlugin(FocusTimerPlugin.class);
+        // Settings → Reels counter.
+        registerPlugin(ReelsPlugin.class);
         super.onCreate(savedInstanceState);
         FocusTimer.opened(this, getIntent());
         PriorityTask.opened(this, getIntent());

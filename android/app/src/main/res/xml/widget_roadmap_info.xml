@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_roadmap_desc"
-    android:initialLayout="@layout/picker_roadmap"
+    android:initialLayout="@layout/widget_canvas"
+    android:previewImage="@drawable/widget_preview_roadmap"
     android:previewLayout="@layout/picker_roadmap"
     android:minWidth="250dp"
     android:minHeight="110dp"

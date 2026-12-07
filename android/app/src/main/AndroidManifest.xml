@@ -145,6 +145,32 @@
                 android:resource="@xml/widget_pomodoro_info" />
         </receiver>
 
+        <receiver
+            android:name=".NamazWidget"
+            android:label="UltraHabit · Namaz"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_namaz_info" />
+        </receiver>
+
+        <!-- Reels counter (Settings): counts swipes to a new reel, warns at your limit -->
+        <service
+            android:name=".ReelsWatch"
+            android:exported="false"
+            android:label="@string/reels_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/reels_service" />
+        </service>
+
         <!-- Task timer: "Stop" button and the alarm at the end -->
         <receiver android:name=".FocusTimer" android:exported="false" />
 
@@ -195,4 +221,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Namaz: prayer times for where you are (approximate is enough) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 </manifest>
