@@ -26,7 +26,7 @@ public abstract class BaseWidget extends AppWidgetProvider {
     @SuppressWarnings("unchecked")
     static final Class<? extends BaseWidget>[] ALL = new Class[] {
         DaylineWidget.class, ProgressWidget.class, HabitsWidget.class, UpcomingWidget.class, RankWidget.class,
-        ConsistencyWidget.class,
+        ConsistencyWidget.class, GymWidget.class, RoadmapWidget.class, PomodoroWidget.class,
     };
 
     // Paint this widget's tile into `a`.

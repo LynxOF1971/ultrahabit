@@ -113,15 +113,67 @@ export function format(ms) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 }
 
+// Extra data sent with every native start (pomodoro.js puts its state here).
+let extra = () => ({});
+export const setNativeExtra = (fn) => (extra = fn);
+
 function showNative() {
   const p = native();
   if (!p || !timer) return;
+  const base = { taskId: timer.taskId, title: timer.title, duration: timer.duration, color: currentTheme().hex, ...extra(timer) };
   if (timer.endAt && !timer.finished) {
-    p.start({ taskId: timer.taskId, title: timer.title, endAt: timer.endAt, duration: timer.duration, color: currentTheme().hex }).catch(() => {});
+    p.start({ ...base, endAt: timer.endAt }).catch(() => {});
+  } else if (!timer.finished && timer.left > 0) {
+    // Paused: the notification stays, with a Resume button.
+    p.start({ ...base, paused: true, left: timer.left, endAt: 0 }).catch(() => {});
   } else {
     p.stop().catch(() => {});
   }
 }
+
+// Pause, resume, skip or stop pressed in the notification or on the Pomodoro widget while
+// the app was closed: copy the phone's timer. Resolves the phone's Pomodoro state (JSON) or null.
+const STAMP_KEY = 'ultrahabit.timer.stamp';
+export async function syncFromNative() {
+  const p = native();
+  if (!p) return null;
+  try {
+    const s = await p.status();
+    const seen = Number(localStorage.getItem(STAMP_KEY) || 0);
+    if (!s.stamp || s.stamp <= seen) return null;
+    localStorage.setItem(STAMP_KEY, String(s.stamp));
+    if (!s.taskId) {
+      if (timer) {
+        timer = null;
+        save();
+        stopTicking();
+        emit('stop');
+      }
+    } else {
+      timer = {
+        taskId: s.taskId,
+        title: s.title || 'Focus',
+        duration: s.duration || 0,
+        endAt: s.paused || s.finished ? null : s.endAt,
+        left: s.paused ? s.left : 0,
+        finished: !!s.finished,
+      };
+      save();
+      if (isRunning()) startTicking();
+      else stopTicking();
+      emit('load');
+    }
+    // keep the button for readNotificationButtons
+    if (s.action) pendingAction = { action: s.action, taskId: s.actionTask || null };
+    if (s.pomo) nativePomo(s.pomo);
+    return s.pomo || null;
+  } catch {
+    return null;
+  }
+}
+let pendingAction = null;
+let nativePomo = () => {};
+export const onNativePomo = (fn) => (nativePomo = fn);
 
 function tick() {
   if (!timer || timer.finished || !timer.endAt) return stopTicking();
@@ -215,6 +267,11 @@ export function forget(taskId) {
 export async function readNotificationButtons() {
   const p = native();
   if (!p) return { action: null };
+  if (pendingAction) {
+    const a = pendingAction;
+    pendingAction = null;
+    return a;
+  }
   try {
     const s = await p.status();
     if (s.action === 'stop' && timer?.taskId === s.actionTask) {
@@ -230,7 +287,8 @@ export async function readNotificationButtons() {
 }
 
 // Picks the clock back up after the app was closed.
-export function resumeOnLaunch() {
+export async function resumeOnLaunch() {
+  await syncFromNative();
   if (!timer) return;
   if (timer.endAt && !timer.finished) {
     showNative(); // the phone may have restarted

@@ -109,6 +109,42 @@
                 android:resource="@xml/widget_consistency_info" />
         </receiver>
 
+        <receiver
+            android:name=".GymWidget"
+            android:label="UltraHabit · Gym"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gym_info" />
+        </receiver>
+
+        <receiver
+            android:name=".RoadmapWidget"
+            android:label="UltraHabit · Roadmap"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_roadmap_info" />
+        </receiver>
+
+        <receiver
+            android:name=".PomodoroWidget"
+            android:label="UltraHabit · Pomodoro"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pomodoro_info" />
+        </receiver>
+
         <!-- Task timer: "Stop" button and the alarm at the end -->
         <receiver android:name=".FocusTimer" android:exported="false" />
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview of the Pomodoro ring, about two thirds done. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp" android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M60,10 a50,50 0 1,1 0,100 a50,50 0 1,1 0,-100"
+        android:strokeColor="#1FFFFFFF" android:strokeWidth="9" android:fillColor="#00000000" />
+    <path android:pathData="M60,10 a50,50 0 1,1 -43.3,75"
+        android:strokeColor="#FFECF3EE" android:strokeWidth="9" android:strokeLineCap="round" android:fillColor="#00000000" />
+</vector>

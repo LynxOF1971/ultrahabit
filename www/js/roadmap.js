@@ -26,6 +26,7 @@ function update(id, fn) {
   const r = all.find((x) => x.id === id);
   if (!r) return null;
   fn(r);
+  r.touched = Date.now();
   save(all);
   return r;
 }
@@ -53,6 +54,41 @@ export const toggleStep = (id, stepId) =>
       s.doneAt = s.done ? new Date().toISOString() : null;
     }
   });
+
+// Change a step's title or date.
+export const editStep = (id, stepId, title, date) =>
+  update(id, (r) => {
+    const s = r.steps.find((x) => x.id === stepId);
+    if (!s) return;
+    if (title && title.trim()) s.title = title.trim().slice(0, 100);
+    s.date = date || null;
+  });
+
+// Move a step to a new place (0 = first stop after Start).
+export const moveStep = (id, stepId, to) =>
+  update(id, (r) => {
+    const from = r.steps.findIndex((x) => x.id === stepId);
+    if (from < 0) return;
+    const [s] = r.steps.splice(from, 1);
+    r.steps.splice(Math.max(0, Math.min(r.steps.length, to)), 0, s);
+  });
+
+// Put the steps in this order of ids (from dragging).
+export const reorder = (id, ids) =>
+  update(id, (r) => {
+    const byId = new Map(r.steps.map((x) => [x.id, x]));
+    const sorted = ids.map((i) => byId.get(i)).filter(Boolean);
+    if (sorted.length === r.steps.length) r.steps = sorted;
+  });
+
+// Opening a roadmap makes it the one the widget shows.
+export const touch = (id) => update(id, () => {});
+
+// The roadmap changed or opened most recently (for the widget).
+export function latest() {
+  const all = list();
+  return all.reduce((best, r) => (!best || (r.touched || Date.parse(r.created) || 0) > (best.touched || Date.parse(best.created) || 0) ? r : best), null);
+}
 
 export const removeStep = (id, stepId) => update(id, (r) => (r.steps = r.steps.filter((x) => x.id !== stepId)));
 

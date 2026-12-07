@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview for the Gym widget (sample data). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card"
+    android:orientation="vertical"
+    android:padding="20dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-light" android:text="gym · muscle gain" android:textColor="#8CECF3EE" android:textSize="13sp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+        android:fontFamily="sans-serif-light" android:text="Push day" android:textColor="#FFECF3EE" android:textSize="26sp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-light" android:text="Chest, shoulders, triceps · ~55 min" android:textColor="#8CECF3EE" android:textSize="12sp" />
+    <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium" android:letterSpacing="0.3" android:text="●  ●  ◉  ○  ○  ·  ·" android:textColor="#FFFF9ED2" android:textSize="14sp" />
+</LinearLayout>

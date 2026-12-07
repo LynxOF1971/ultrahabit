@@ -33,6 +33,7 @@ public class FocusTimerPlugin extends Plugin {
         // so read it as any number.
         Object raw = call.getData().opt("endAt");
         Long endAt = raw instanceof Number ? ((Number) raw).longValue() : null;
+        if (endAt == null && Boolean.TRUE.equals(call.getBoolean("paused", false))) endAt = 0L;
         if (taskId == null || endAt == null) {
             call.reject("Missing taskId or endAt");
             return;
@@ -41,7 +42,14 @@ public class FocusTimerPlugin extends Plugin {
             int color = Art.parse(call.getString("color"), FocusTimer.LIME);
             Object d = call.getData().opt("duration");
             long duration = d instanceof Number ? ((Number) d).longValue() : 0;
-            FocusTimer.start(getContext(), taskId, title, endAt, duration, color);
+            String pomo = call.getString("pomo");
+            if (pomo != null) Pomodoro.save(getContext(), pomo);
+            if (Boolean.TRUE.equals(call.getBoolean("paused", false))) {
+                Object l = call.getData().opt("left");
+                FocusTimer.startPaused(getContext(), taskId, title, l instanceof Number ? ((Number) l).longValue() : 0, duration, color);
+            } else {
+                FocusTimer.start(getContext(), taskId, title, endAt, duration, color);
+            }
             call.resolve();
         } catch (Exception e) {
             call.reject(e.getMessage());
@@ -186,6 +194,13 @@ public class FocusTimerPlugin extends Plugin {
         r.put("finished", p.getBoolean("finished", false));
         r.put("action", p.getString("action", null));
         r.put("actionTask", p.getString("actionTask", null));
+        // The whole timer, so the app can copy changes made from the notification or widget.
+        r.put("title", p.getString("title", null));
+        r.put("duration", p.getLong("duration", 0));
+        r.put("paused", FocusTimer.paused(getContext()));
+        r.put("left", FocusTimer.left(getContext()));
+        r.put("stamp", p.getLong("stamp", 0));
+        r.put("pomo", Pomodoro.load(getContext()).toString());
         p.edit().remove("action").remove("actionTask").apply();
         call.resolve(r);
     }

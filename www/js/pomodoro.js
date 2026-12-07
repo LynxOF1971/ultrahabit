@@ -24,6 +24,19 @@ function save(s) {
 }
 
 export const state = () => load();
+
+// The phone runs the Pomodoro too (Pomodoro.java), so the notification and widget can
+// pause and skip. It gets our state with every start, and we take its state back.
+timer.setNativeExtra((t) => (t.taskId === ID && load() ? { pomo: JSON.stringify(load()) } : {}));
+timer.onNativePomo((json) => {
+  try {
+    const s = JSON.parse(json);
+    if (s && s.phase) save({ ...load(), ...s });
+  } catch {}
+});
+
+// Skip the rest of this phase and start the next one.
+export const skip = (today) => next(today);
 export const isActive = () => timer.current()?.taskId === ID;
 
 const titleOf = (s) =>

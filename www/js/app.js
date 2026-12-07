@@ -73,6 +73,9 @@ const icon = {
   play: svg('<path d="M8 5.5v13l10.5-6.5z"/>', 'width="20" height="20" stroke-width="2.2"'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 'width="18" height="18" stroke-width="2.4"'),
   road: svg('<path d="M4 21c4-4 0-8 4-11s8-2 8-7M14 21c2-3 6-4 6-8"/><circle cx="16" cy="3" r="1"/>', 'width="20" height="20"'),
+  up: svg('<path d="M12 19V5M6 11l6-6 6 6"/>', 'width="18" height="18"'),
+  down: svg('<path d="M12 5v14M6 13l6 6 6-6"/>', 'width="18" height="18"'),
+  grip: svg('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>', 'width="18" height="18" stroke-width="3"'),
   flag: svg('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', 'width="18" height="18"'),
   bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', 'width="18" height="18"'),
 };
@@ -681,27 +684,54 @@ function habitCard(h) {
 const timerChip = () =>
   `<button class="timer-chip ${timer.isPaused() ? 'paused' : timer.isUrgent() ? 'urgent' : ''}" data-act="timer-island" data-timer-chip aria-label="Timer controls">${icon.timer}<span>${timer.format(timer.remaining())}</span></button>`;
 
-// Pomodoro card on the Habits screen.
+// Pomodoro card on the Habits screen: a live ring, the round dots and big controls.
+const POMO_R = 52, POMO_C = 2 * Math.PI * POMO_R;
 function focusCard() {
   const s = pomo.state();
   const active = pomo.isActive();
+  const t = timer.current();
   const rounds = pomo.focusedToday(state.today);
-  const dots = Array.from({ length: pomo.ROUNDS }, (_, i) => `<i class="${i < rounds % pomo.ROUNDS || (rounds && rounds % pomo.ROUNDS === 0) ? 'on' : ''}"></i>`).join('');
-  return `<section class="tool glass" style="--hc:#b9a4ff">
+  const phase = active ? s?.phase || 'focus' : 'focus';
+  const round = active ? s?.round || 1 : 1;
+  const lit = active ? (phase === 'focus' && !t.finished ? round - 1 : round) : 0;
+  const dots = Array.from({ length: pomo.ROUNDS }, (_, i) => `<i class="${i < lit ? 'on' : ''} ${active && i === round - 1 && phase === 'focus' ? 'now' : ''}"></i>`).join('');
+  const onBreak = active && phase !== 'focus';
+  const paused = active && timer.isPaused();
+  const ended = active && t.finished;
+  const left = active ? timer.remaining() : pomo.LENGTHS.focus * 60000;
+  const label = !active ? 'Ready' : ended ? (phase === 'focus' ? 'Focus done' : 'Break over') : paused ? 'Paused' : phase === 'focus' ? `Focus ${round}/${pomo.ROUNDS}` : phase === 'long' ? 'Long break' : 'Break';
+  const ring = `<div class="pomo-ring ${onBreak ? 'break' : ''} ${paused ? 'paused' : ''}" data-pomo-ring>
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="${POMO_R}"/>
+        <circle class="fill" cx="60" cy="60" r="${POMO_R}" stroke-dasharray="${POMO_C.toFixed(1)}" stroke-dashoffset="${(POMO_C * (1 - (active ? timer.progress() : 0))).toFixed(1)}"/></svg>
+      <span class="pomo-time" role="timer">${timer.format(left)}</span>
+      <span class="pomo-label">${label}</span>
+    </div>`;
+  return `<section class="tool glass pomo ${active ? 'is-on' : ''}" style="--hc:${onBreak ? '#5eead4' : '#b9a4ff'}">
     <div class="tool-head">
       <span class="h-icon solid">${habitIcon('study', 19)}</span>
-      <span class="h-text"><b>Pomodoro focus</b><small>${pomo.LENGTHS.focus} min focus · ${pomo.LENGTHS.short} min break · ${pomo.ROUNDS} rounds</small></span>
+      <span class="h-text"><b>Pomodoro focus</b><small>${active ? esc(s?.subject || 'Study') : `${pomo.LENGTHS.focus} min focus · ${pomo.LENGTHS.short} min break · ${pomo.ROUNDS} rounds`}</small></span>
       <span class="pomo-dots" title="${rounds} focus rounds today">${dots}</span>
     </div>
     ${
       active
-        ? `<div class="tool-now"><span>${esc(timer.current()?.title || '')}</span>${timerChip()}<button class="btn secondary" data-act="pomo-end">End</button></div>`
+        ? `<div class="pomo-body">${ring}
+            <div class="pomo-ctrls">
+              ${
+                ended
+                  ? `<button class="btn primary" data-act="pomo-next">${icon.play}${phase === 'focus' ? 'Start break' : 'Start focus'}</button>`
+                  : `<button class="btn primary" data-act="${paused ? 'pomo-resume' : 'pomo-pause'}">${paused ? `${icon.play}Resume` : `${icon.pause}Pause`}</button>
+                     <button class="btn secondary" data-act="pomo-next">${icon.skip}${onBreak ? 'Skip break' : 'Skip'}</button>`
+              }
+              <button class="btn secondary" data-act="pomo-end">${icon.close}End</button>
+            </div>
+          </div>
+          <p class="tool-foot">${onBreak ? 'Stand up, stretch, drink some water.' : 'Phone away. Pause, skip or stop from the notification, lock screen or widget too.'}</p>`
         : `<form class="pomo-start" data-form="pomo-start" autocomplete="off">
             <input class="input" name="subject" placeholder="What are you studying?" maxlength="40" value="${esc(s?.subject || '')}">
             <button class="btn primary">${icon.play}Start</button>
-          </form>`
+          </form>
+          ${rounds ? `<p class="tool-foot">${rounds} focus round${rounds === 1 ? '' : 's'} today. Nice.</p>` : ''}`
     }
-    ${rounds ? `<p class="tool-foot">${rounds} focus round${rounds === 1 ? '' : 's'} today. Nice.</p>` : ''}
   </section>`;
 }
 
@@ -831,48 +861,79 @@ function renderRoadmap() {
   }
 
   const n = r.steps.length, at = roadmap.position(r), done = roadmap.doneCount(r);
-  // The road: Start, every step, then the goal, zig-zagging down the screen.
-  const GAP = 104, TOP = 36;
-  const pts = [{ kind: 'start' }, ...r.steps.map((st, i) => ({ kind: 'step', st, i })), { kind: 'goal' }].map((p, k) => ({
-    ...p,
-    x: k === 0 ? 50 : k % 2 ? 24 : 76,
-    y: TOP + k * GAP,
-  }));
-  const H = pts[pts.length - 1].y + 70;
-  const seg = (a, b) => `C ${a.x} ${a.y + GAP / 2} ${b.x} ${b.y - GAP / 2} ${b.x} ${b.y}`;
-  const path = (upTo) => pts.slice(0, upTo + 1).reduce((d, p, k) => (k ? `${d} ${seg(pts[k - 1], p)}` : `M ${p.x} ${p.y}`), '');
-  const reached = at + (at >= n ? 2 : 1); // road walked: Start + done steps (+ goal when finished)
   const today = state.today;
-  const nodes = pts
-    .map((p, k) => {
-      const side = p.x < 50 ? 'right' : p.x > 50 ? 'left' : 'below';
-      if (p.kind === 'start')
-        return `<div class="rm-node start" style="left:${p.x}%;top:${p.y}px"><span>${icon.flag}</span></div>`;
-      if (p.kind === 'goal')
-        return `<div class="rm-node goal ${at >= n && n ? 'done' : ''}" style="left:${p.x}%;top:${p.y}px"><span>${icon.trophy}</span>
-          <div class="rm-label ${side} goal-label"><small>${at >= n && n ? 'Reached' : 'Goal'}</small><b>${esc(r.title)}</b></div></div>`;
-      const { st } = p;
-      const late = !st.done && st.date && st.date < today;
-      const cls = st.done ? 'done' : p.i === at ? 'here' : '';
-      return `<div class="rm-node ${cls}" style="left:${p.x}%;top:${p.y}px">
-        <button class="rm-dot" data-act="roadmap-step" data-id="${esc(st.id)}" aria-pressed="${st.done}" aria-label="${st.done ? 'Not done' : 'Done'}: ${esc(st.title)}">${st.done ? icon.check : `<em>${p.i + 1}</em>`}</button>
-        <div class="rm-label ${side}">
-          ${p.i === at ? '<small class="here-tag">You are here</small>' : ''}
-          <b>${esc(st.title)}</b>
-          ${st.date ? `<small class="${late ? 'late' : ''}">${late ? 'Was due' : st.done ? 'Planned' : 'By'} ${esc(D.shortDate(st.date))}</small>` : ''}
-          <button class="rm-x" data-act="roadmap-step-del" data-id="${esc(st.id)}" aria-label="Remove ${esc(st.title)}">${icon.close}</button>
-        </div>
-      </div>`;
-    })
-    .join('');
-
-  $view.innerHTML = `
+  const head = `
     <header class="page-head">
       <button class="back link-btn" data-act="roadmap-list">${icon.back}Roadmaps</button>
       <h1>${esc(r.title)}</h1>
       <p class="lede">${n ? `${done} of ${n} steps done${at < n ? ` · next: ${esc(r.steps[at].title)}` : ' · target reached!'}` : 'Add the steps that get you there.'}</p>
       ${n ? `<div class="bar rm-bar"><div class="bar-fill" style="width:${Math.round((done / n) * 100)}%"></div></div>` : ''}
-    </header>
+    </header>`;
+
+  // Reorder mode: the steps as a list, last step on top (like the road). Drag the handles.
+  if (state.rmReorder && n > 1) {
+    $view.innerHTML = `${head}
+      <div class="rm-tools"><p class="small">Drag <span class="rm-grip-ic">${icon.grip}</span> to change the order. The top step is closest to the goal.</p>
+        <button class="btn primary" data-act="roadmap-reorder-done">${icon.check}Done</button></div>
+      <ol class="rm-order" data-rm-order>
+        ${[...r.steps].reverse().map((st) => `<li class="rm-order-row glass ${st.done ? 'done' : ''}" data-id="${esc(st.id)}">
+            <span class="rm-grip" aria-hidden="true">${icon.grip}</span>
+            <span class="rm-order-text"><b>${esc(st.title)}</b>${st.date ? `<small>By ${esc(D.shortDate(st.date))}</small>` : ''}</span>
+            <span class="rm-order-btns">
+              <button class="btn-ghost-icon" data-act="roadmap-nudge" data-id="${esc(st.id)}" data-dir="1" aria-label="Move ${esc(st.title)} up">${icon.up}</button>
+              <button class="btn-ghost-icon" data-act="roadmap-nudge" data-id="${esc(st.id)}" data-dir="-1" aria-label="Move ${esc(st.title)} down">${icon.down}</button>
+            </span>
+          </li>`).join('')}
+      </ol>`;
+    return;
+  }
+
+  // The road climbs from Start (bottom) through every step to the goal (top).
+  const GAP = 104, TOP = 84;
+  const raw = [{ kind: 'start' }, ...r.steps.map((st, i) => ({ kind: 'step', st, i })), { kind: 'goal' }];
+  const last = raw.length - 1;
+  const pts = raw.map((p, k) => ({ ...p, x: k === 0 || k === last ? 50 : k % 2 ? 24 : 76, y: TOP + (last - k) * GAP }));
+  const H = pts[0].y + 52;
+  const seg = (a, b) => {
+    const my = (a.y + b.y) / 2;
+    return `C ${a.x} ${my} ${b.x} ${my} ${b.x} ${b.y}`;
+  };
+  const path = (upTo) => pts.slice(0, upTo + 1).reduce((d, p, k) => (k ? `${d} ${seg(pts[k - 1], p)}` : `M ${p.x} ${p.y}`), '');
+  const reached = at + (at >= n ? 2 : 1); // road walked: Start + done steps (+ goal when finished)
+  const nodes = pts
+    .map((p) => {
+      const side = p.x < 50 ? 'right' : p.x > 50 ? 'left' : 'below';
+      if (p.kind === 'start')
+        return `<div class="rm-node start" style="left:${p.x}%;top:${p.y}px"><span>${icon.flag}</span><div class="rm-label below"><small>Start</small></div></div>`;
+      if (p.kind === 'goal')
+        return `<div class="rm-node goal ${at >= n && n ? 'done' : ''}" style="left:${p.x}%;top:${p.y}px"><span>${icon.trophy}</span>
+          <div class="rm-label above goal-label"><small>${at >= n && n ? 'Reached' : 'Goal'}</small><b>${esc(r.title)}</b></div></div>`;
+      const { st } = p;
+      const late = !st.done && st.date && st.date < today;
+      const cls = st.done ? 'done' : p.i === at ? 'here' : '';
+      return `<div class="rm-node ${cls}" style="left:${p.x}%;top:${p.y}px">
+        <button class="rm-dot" data-act="roadmap-step" data-id="${esc(st.id)}" aria-pressed="${st.done}" aria-label="${st.done ? 'Not done' : 'Done'}: ${esc(st.title)}">${st.done ? icon.check : `<em>${p.i + 1}</em>`}</button>
+        <button class="rm-label ${side}" data-act="roadmap-edit" data-id="${esc(st.id)}" aria-label="Edit step: ${esc(st.title)}">
+          ${p.i === at ? '<small class="here-tag">You are here</small>' : ''}
+          <b>${esc(st.title)}</b>
+          ${st.date ? `<small class="${late ? 'late' : ''}">${late ? 'Was due' : st.done ? 'Planned' : 'By'} ${esc(D.shortDate(st.date))}</small>` : ''}
+        </button>
+      </div>`;
+    })
+    .join('');
+
+  $view.innerHTML = `${head}
+    <form class="plan glass rm-add" data-form="roadmap-step" autocomplete="off">
+      <label class="field-label" for="rmstep">Add a step</label>
+      <input id="rmstep" name="title" class="input" placeholder="e.g. Finish IELTS course" maxlength="100" required>
+      <div class="plan-row">
+        <label for="rmdate" class="sr-only">Target date (optional)</label>
+        <input id="rmdate" name="date" type="date" class="input" min="${today}">
+        <button class="btn primary">Add step</button>
+      </div>
+      <p class="small">New steps go just below the goal. Tap a step to edit it${n > 1 ? ', or reorder them' : ''}.</p>
+    </form>
+    ${n > 1 ? `<div class="rm-tools"><button class="chip-btn" data-act="roadmap-reorder">${icon.grip}Reorder steps</button></div>` : ''}
     <div class="road" style="height:${H}px">
       <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">
         <path class="road-bed" d="${path(pts.length - 1)}"/>
@@ -881,18 +942,107 @@ function renderRoadmap() {
       </svg>
       ${nodes}
     </div>
-    <form class="plan glass" data-form="roadmap-step" autocomplete="off">
-      <label class="field-label" for="rmstep">Add a step</label>
-      <input id="rmstep" name="title" class="input" placeholder="e.g. Finish IELTS course" maxlength="100" required>
-      <div class="plan-row">
-        <label for="rmdate" class="sr-only">Target date (optional)</label>
-        <input id="rmdate" name="date" type="date" class="input" min="${today}">
-        <button class="btn primary">Add step</button>
-      </div>
-      <p class="small">Date is optional. Steps go on the road in the order you add them.</p>
-    </form>
     <div class="btn-row" style="margin:14px var(--gutter) 0"><button class="btn secondary" data-act="roadmap-delete">${icon.trash}Delete roadmap</button></div>
   `;
+}
+
+// Drag to reorder roadmap steps (the list is shown last step first). Listens on the whole
+// page once, because screens are drawn off-page and swapped in.
+let rmDrag = null;
+document.addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest?.('[data-rm-order] .rm-grip');
+  if (!grip) return;
+  e.preventDefault();
+  const row = grip.closest('li');
+  rmDrag = { row, list: row.parentElement, pointer: e.pointerId, startY: e.clientY };
+  row.classList.add('dragging');
+});
+document.addEventListener('pointermove', (e) => {
+  if (!rmDrag || e.pointerId !== rmDrag.pointer) return;
+  e.preventDefault();
+  const { row, list } = rmDrag;
+  row.style.transform = `translateY(${e.clientY - rmDrag.startY}px)`;
+  const before = [...list.children].filter((li) => li !== row).find((li) => {
+    const b = li.getBoundingClientRect();
+    return e.clientY < b.top + b.height / 2;
+  });
+  if (before !== row.nextElementSibling) {
+    const oldTop = row.getBoundingClientRect().top;
+    list.insertBefore(row, before || null);
+    // keep the row under the finger after it jumps in the list
+    rmDrag.startY += row.getBoundingClientRect().top - oldTop;
+    row.style.transform = `translateY(${e.clientY - rmDrag.startY}px)`;
+  }
+}, { passive: false });
+const rmDrop = (e) => {
+  if (!rmDrag || e.pointerId !== rmDrag.pointer) return;
+  const { row, list } = rmDrag;
+  rmDrag = null;
+  row.classList.remove('dragging');
+  row.style.transform = '';
+  if (state.roadmapId) roadmap.reorder(state.roadmapId, [...list.children].map((li) => li.dataset.id).reverse());
+};
+document.addEventListener('pointerup', rmDrop);
+document.addEventListener('pointercancel', rmDrop);
+
+// Edit one roadmap step: title, date, place on the road, or remove it.
+function roadmapStepSheet(stepId) {
+  const r = roadmap.get(state.roadmapId);
+  const i = r ? r.steps.findIndex((x) => x.id === stepId) : -1;
+  if (i < 0) return;
+  const st = r.steps[i];
+  document.getElementById('rm-sheet')?.remove();
+  const sheet = document.createElement('div');
+  sheet.id = 'rm-sheet';
+  sheet.className = 'sheet-backdrop';
+  sheet.innerHTML = `
+    <form class="sheet glass rm-sheet" role="dialog" aria-modal="true" aria-labelledby="rm-sheet-title" autocomplete="off">
+      <p class="caps" id="rm-sheet-title">Step ${i + 1} of ${r.steps.length}</p>
+      <label class="field-label" for="rm-edit-title">Step</label>
+      <input id="rm-edit-title" name="title" class="input" maxlength="100" required value="${esc(st.title)}">
+      <label class="field-label" for="rm-edit-date">Target date (optional)</label>
+      <input id="rm-edit-date" name="date" type="date" class="input" value="${esc(st.date || '')}">
+      <div class="rm-move">
+        <button type="button" class="chip-btn" data-move="1" ${i >= r.steps.length - 1 ? 'disabled' : ''}>${icon.up}Closer to goal</button>
+        <button type="button" class="chip-btn" data-move="-1" ${i <= 0 ? 'disabled' : ''}>${icon.down}Closer to start</button>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn secondary" data-del>${icon.trash}Remove</button>
+        <button class="btn primary">Save</button>
+      </div>
+    </form>`;
+  document.body.appendChild(sheet);
+  const close = () => {
+    sheet.classList.add('closing');
+    setTimeout(() => sheet.remove(), 280);
+  };
+  const form = sheet.querySelector('form');
+  sheet.addEventListener('click', (e) => {
+    if (e.target === sheet) return close();
+    const move = e.target.closest('[data-move]');
+    if (move) {
+      roadmap.editStep(r.id, st.id, form.title.value, form.date.value);
+      roadmap.moveStep(r.id, st.id, i + Number(move.dataset.move));
+      sheet.remove();
+      render();
+      roadmapStepSheet(st.id);
+      return;
+    }
+    if (e.target.closest('[data-del]')) {
+      if (!confirm(`Remove the step “${st.title}”?`)) return;
+      roadmap.removeStep(r.id, st.id);
+      close();
+      render();
+    }
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!form.title.value.trim()) return;
+    roadmap.editStep(r.id, st.id, form.title.value, form.date.value);
+    close();
+    render();
+    toast('Step saved.');
+  });
 }
 
 // ── Gym ──
@@ -1403,8 +1553,34 @@ function syncWidget() {
     upcoming: sections().future.slice(0, 8).map((t) => ({ title: t.title, date: t.due_date })),
     rank: widgetRank(),
     graph: widgetGraph(),
+    gym: widgetGym(),
+    roadmap: widgetRoadmap(),
     accent: currentTheme().hex,
   });
+}
+
+// Today's workout and this week for the Gym widget (null without a plan).
+function widgetGym() {
+  const plan = gym.loadPlan();
+  if (!plan) return null;
+  const w = gym.workoutFor(plan, state.today);
+  return {
+    goal: gym.GOALS[plan.goal].name,
+    today: w ? { name: w.name, short: w.short, focus: w.focus, minutes: gym.minutes(w), count: w.items.length, done: !!plan.done[state.today] } : null,
+    week: gym.week(plan, state.today).map((d) => ({
+      d: 'MTWTFSS'[(new Date(`${d.day}T12:00:00`).getDay() + 6) % 7],
+      s: d.workout ? d.workout.short : null,
+      done: d.done,
+      today: d.day === state.today,
+    })),
+  };
+}
+
+// The roadmap you touched last, for the Roadmap widget.
+function widgetRoadmap() {
+  const r = roadmap.latest();
+  if (!r) return null;
+  return { title: r.title, steps: r.steps.map((st) => ({ t: st.title, done: st.done })), at: roadmap.position(r), done: roadmap.doneCount(r) };
 }
 
 // Last 14 days of points for the Consistency widget (you + the top member).
@@ -1631,6 +1807,19 @@ const actions = {
     render();
   },
 
+  'pomo-pause': () => {
+    timer.pause();
+    render();
+  },
+  'pomo-resume': () => {
+    timer.resume();
+    render();
+  },
+  'pomo-next': () => {
+    const was = pomo.skip(state.today);
+    toast(was === 'focus' ? 'Break time. Stand up, drink water.' : 'Back to focus.');
+    render();
+  },
   'pomo-end': () => {
     pomo.end();
     toast('Focus session ended.');
@@ -1648,14 +1837,18 @@ const actions = {
   },
   'roadmap-list': () => {
     state.roadmapId = null;
+    state.rmReorder = false;
     if (location.hash !== '#roadmap') location.hash = '#roadmap';
     else render();
     window.scrollTo(0, 0);
   },
   'roadmap-open': (el) => {
     state.roadmapId = el.dataset.id;
+    state.rmReorder = false;
+    roadmap.touch(el.dataset.id);
     render();
-    window.scrollTo(0, 0);
+    // Start at the bottom of the road, so you see where you are.
+    requestAnimationFrame(() => (document.querySelector('.rm-node.here') || document.querySelector('.rm-node.start'))?.scrollIntoView({ block: 'center' }));
   },
   'roadmap-step': (el) => {
     const r = roadmap.toggleStep(state.roadmapId, el.dataset.id);
@@ -1663,11 +1856,21 @@ const actions = {
     if (st?.done) toast(roadmap.position(r) >= r.steps.length ? `Target reached: ${r.title} 🎉` : 'Step done. On to the next.');
     render();
   },
-  'roadmap-step-del': (el) => {
+  'roadmap-edit': (el) => roadmapStepSheet(el.dataset.id),
+  'roadmap-reorder': () => {
+    state.rmReorder = true;
+    render();
+  },
+  'roadmap-reorder-done': () => {
+    state.rmReorder = false;
+    render();
+    toast('Order saved.');
+  },
+  'roadmap-nudge': (el) => {
     const r = roadmap.get(state.roadmapId);
-    const st = r?.steps.find((x) => x.id === el.dataset.id);
-    if (!st || !confirm(`Remove the step “${st.title}”?`)) return;
-    roadmap.removeStep(r.id, st.id);
+    const i = r ? r.steps.findIndex((x) => x.id === el.dataset.id) : -1;
+    if (i < 0) return;
+    roadmap.moveStep(r.id, el.dataset.id, i + Number(el.dataset.dir));
     render();
   },
   'roadmap-delete': () => {
@@ -2339,6 +2542,7 @@ async function finishTimedTask(taskId) {
 
 // Buttons pressed in the Android notification while the app was in the background.
 async function timerButtonsPressed() {
+  await timer.syncFromNative();
   const { action, taskId } = await timer.readNotificationButtons();
   if (action === 'done' && taskId && state.user) await finishTimedTask(taskId);
   const pinnedDone = await priority.donePressed();
@@ -2354,6 +2558,11 @@ timer.onChange((event) => {
   island.draw();
   if (event === 'tick') {
     // Just the little countdown on the task, no full redraw.
+    const ring = document.querySelector('[data-pomo-ring]');
+    if (ring && timer.current()?.taskId === pomo.ID) {
+      ring.querySelector('.pomo-time').textContent = timer.format(timer.remaining());
+      ring.querySelector('.fill').setAttribute('stroke-dashoffset', (POMO_C * (1 - timer.progress())).toFixed(1));
+    }
     const chip = document.querySelector('[data-timer-chip]');
     if (chip) {
       chip.lastElementChild.textContent = timer.format(timer.remaining());
@@ -2621,8 +2830,7 @@ async function start() {
     hideSplash();
   }
   startUpdates();
-  timer.resumeOnLaunch();
-  timerButtonsPressed();
+  timer.resumeOnLaunch().then(timerButtonsPressed);
   if (timer.isRunning() && timer.hasNotification()) setTimeout(checkTimerOutside, 3500);
   if (state.user) {
     // Also feeds the Rank widget, so load it whatever screen is open.

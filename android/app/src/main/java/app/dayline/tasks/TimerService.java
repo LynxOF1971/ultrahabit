@@ -39,6 +39,7 @@ public class TimerService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private IslandView island;
+    private int ticks = 0;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -50,7 +51,7 @@ public class TimerService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (FocusTimer.prefs(this).getString("taskId", null) == null) {
+        if (FocusTimer.prefs(this).getString("taskId", null) == null || FocusTimer.paused(this)) {
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -76,10 +77,12 @@ public class TimerService extends Service {
     private void update() {
         SharedPreferences p = FocusTimer.prefs(this);
         long endAt = p.getLong("endAt", 0);
-        if (p.getString("taskId", null) == null) {
+        if (p.getString("taskId", null) == null || p.getBoolean("paused", false)) {
             stopSelf();
             return;
         }
+        // The Pomodoro widget's ring moves on every 15 seconds (its clock ticks by itself).
+        if (++ticks % 15 == 0 && Pomodoro.active(this)) PomodoroWidget.refresh(this);
         long left = endAt - System.currentTimeMillis();
         if (left <= 0) {
             FocusTimer.finish(this); // posts "Time's up" and stops this service

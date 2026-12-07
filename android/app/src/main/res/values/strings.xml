@@ -10,5 +10,8 @@
     <string name="widget_upcoming_desc">Your next planned tasks</string>
     <string name="widget_rank_desc">Your place on the weekly rank</string>
     <string name="widget_quote_desc">A random quote. Tap for another</string>
+    <string name="widget_gym_desc">Today\'s workout and your gym week</string>
+    <string name="widget_roadmap_desc">Your roadmap as a road, and the next step</string>
+    <string name="widget_pomodoro_desc">Pomodoro with a live clock. Start, pause and skip right here</string>
     <string name="widget_consistency_desc">Your points per day vs the top member</string>
 </resources>

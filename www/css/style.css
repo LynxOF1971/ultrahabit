@@ -1450,3 +1450,105 @@ body {
 }
 .btn-icon.primary { box-shadow: 0 6px 18px -10px rgba(var(--accent-rgb), 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
 .task.is-timed { box-shadow: var(--glass-edge); }
+
+/* ═════════ 1.31 · Liquid glass, Google Sans Flex, softer shapes ═════════ */
+:root {
+  --display: 'Google Sans Flex', 'Lexend', system-ui, sans-serif;
+  --body: 'Google Sans Flex', 'Inter', system-ui, -apple-system, sans-serif;
+  /* A see-through glass with a light rim brighter at the top-left, like a lens. */
+  --lg-fill: linear-gradient(180deg, rgba(38, 42, 40, 0.38), rgba(12, 14, 13, 0.52));
+  --lg-blur: blur(22px) saturate(185%);
+  --lg-rim: linear-gradient(155deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.08) 32%, rgba(255, 255, 255, 0.03) 62%, rgba(255, 255, 255, 0.22));
+  --lg-shadow: 0 22px 44px -16px rgba(0, 0, 0, 0.85), inset 0 1px 1px rgba(255, 255, 255, 0.10), inset 0 -10px 20px -14px rgba(255, 255, 255, 0.10);
+}
+body { font-family: var(--body); font-optical-sizing: auto; letter-spacing: 0.005em; }
+/* Wide, confident headings (the font's width axis) */
+h1, .hello, .topbar-title, .page-head h1, .hero-title, .section-head h2, .sheet h2, .splash-name,
+.score-card .big, .streak-num, .chart-stats b, .stat .v, .rm-card b, .pomo-time, .goal b {
+  font-family: var(--display); font-stretch: 122%; font-weight: 700; letter-spacing: -0.02em;
+}
+.hello { font-size: 38px; font-weight: 750; letter-spacing: -0.025em; }
+.topbar-title, .page-head h1 { font-weight: 750; }
+.tab, .seg button, .tabbar a, .btn, .hero-btn, .chip-btn, .round-chip { font-family: var(--display); font-stretch: 112%; font-weight: 600; }
+.caps, .hero-badge { font-family: var(--display); font-stretch: 115%; font-weight: 650; }
+.task-title { font-weight: 500; }
+
+/* Liquid glass: the bottom bar, the top bar, sheets, the timer chip */
+.tabbar, .topbar, .sheet, .toast, .lg {
+  position: relative; isolation: isolate;
+  background: var(--lg-fill) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important; backdrop-filter: var(--lg-blur) !important;
+  border-color: transparent !important;
+  box-shadow: var(--lg-shadow) !important;
+}
+.topbar { position: sticky; }
+.tabbar, .toast { position: fixed; }
+.tabbar::after, .topbar::after, .sheet::after, .toast::after, .lg::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+  background: var(--lg-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+/* the top bar is glued to the top edge: only its lower rim shows */
+.topbar::after { background: linear-gradient(0deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.02) 40%, transparent); }
+
+/* Bottom bar: narrower floating lens; the active tab is a darker inset pebble */
+.tabbar { width: min(calc(100% - 48px), 400px); padding: 6px; }
+.tabbar a { height: 52px; color: rgba(236, 243, 238, 0.72); }
+.tabbar-inner[data-pill] .pill {
+  background: rgba(0, 0, 0, 0.38) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px -6px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Chips rail and tabs: solid pebbles inside a quiet rail */
+.tabs, .seg { background: rgba(255, 255, 255, 0.045); }
+.tabs .pill, .seg .pill { background: rgba(var(--accent-tint), 0.5); }
+
+/* Nested shapes: icon tiles get an inner rounded square, like the reference's tiles */
+.h-icon.solid { border-radius: 16px; box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.tool { border-radius: 32px; }
+
+/* ── Pomodoro card ── */
+.pomo-dots i.now { background: transparent; box-shadow: inset 0 0 0 1.5px var(--hc); animation: rm-pulse 2.4s ease-in-out infinite; }
+.pomo-body { display: flex; align-items: center; gap: 18px; margin-top: 6px; }
+.pomo-ring { position: relative; flex: none; width: 132px; height: 132px; display: grid; place-items: center; text-align: center; }
+.pomo-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.pomo-ring circle { fill: none; stroke-width: 9; }
+.pomo-ring .track { stroke: color-mix(in srgb, var(--hc) 16%, transparent); }
+.pomo-ring .fill { stroke: var(--hc); stroke-linecap: round; transition: stroke-dashoffset 1s linear; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--hc) 60%, transparent)); }
+.pomo-ring.paused .fill { stroke: var(--muted); filter: none; }
+.pomo-time { position: relative; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; margin-top: 8px; }
+.pomo-label { position: relative; align-self: start; margin-top: -22px; font-size: 11px; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hc); }
+.pomo-ring { grid-template-rows: 1fr auto 1fr; }
+.pomo-ring .pomo-time { grid-row: 2; margin: 0; }
+.pomo-ring .pomo-label { grid-row: 3; margin: 6px 0 0; align-self: start; }
+.pomo-ctrls { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pomo-ctrls .btn { width: 100%; justify-content: center; min-height: 44px; }
+.pomo.is-on { background: linear-gradient(160deg, color-mix(in srgb, var(--hc) 14%, transparent), transparent 60%), var(--glass); }
+
+/* ── Roadmap: bottom-to-top road, editable steps ── */
+.rm-add { margin-top: 16px; }
+.rm-tools { margin: 12px var(--gutter) 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rm-tools .small { margin: 0; }
+.rm-tools .chip-btn svg, .rm-grip-ic svg { width: 16px; height: 16px; vertical-align: -3px; }
+.road { margin-top: 20px; }
+button.rm-label { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 14px; padding-top: 4px; padding-bottom: 4px; }
+button.rm-label:active { background: rgba(255, 255, 255, 0.06); }
+.rm-label.right { padding-right: 8px; padding-left: 8px; }
+.rm-label.left { padding-left: 8px; padding-right: 8px; }
+.rm-label.above { position: absolute; top: auto; padding: 0; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); text-align: center; align-items: center; width: max-content; max-width: 70vw; display: flex; flex-direction: column; }
+.rm-node.start .rm-label.below { position: absolute; padding: 0; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); }
+.rm-order { list-style: none; margin: 14px var(--gutter) 0; padding: 0; display: flex; flex-direction: column; gap: 8px; touch-action: none; }
+.rm-order-row { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 6px; border-radius: 24px; transition: box-shadow 0.2s, background-color 0.2s; }
+.rm-order-row.dragging { z-index: 3; position: relative; background: rgba(255, 255, 255, 0.1); box-shadow: 0 18px 30px -12px rgba(0, 0, 0, 0.8); transition: none; }
+.rm-order-row.done .rm-order-text b { color: var(--muted); }
+.rm-grip { width: 40px; height: 44px; display: grid; place-items: center; color: var(--faint); cursor: grab; touch-action: none; }
+.rm-order-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rm-order-text b { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.rm-order-text small { font-size: 12px; color: var(--faint); }
+.rm-order-btns { display: flex; }
+.rm-sheet { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.rm-sheet .caps { margin: 0 0 4px; }
+.rm-move { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.rm-move .chip-btn { flex: 1; justify-content: center; }
+.rm-move .chip-btn:disabled { opacity: 0.4; }
