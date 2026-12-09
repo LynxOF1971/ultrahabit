@@ -1747,3 +1747,26 @@ button.rm-label:active { background: rgba(255, 255, 255, 0.06); }
 .wn-ic { flex: none; width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: rgba(var(--accent-rgb), 0.16); color: var(--green); font-size: 17px; }
 .wn-list b { display: block; font-size: 15px; }
 .wn-list small { display: block; font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 1px; }
+
+/* ───────── 1.36 · Task descriptions ───────── */
+.task, .day-item { flex-wrap: wrap; }
+.task-main { cursor: default; }
+.task-check { display: grid; place-items: center; margin: -10px; padding: 10px; cursor: pointer; flex: none; }
+.task-text {
+  border: 0; background: none; padding: 0; margin: 0; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; align-items: flex-start; -webkit-tap-highlight-color: transparent;
+}
+.task-title .has-info { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--muted); }
+.task-more {
+  flex-basis: 100%; padding: 0 14px 14px 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  animation: rise 0.3s var(--spring, ease) both;
+}
+.day-item .task-more { padding-left: 48px; }
+.task-desc {
+  margin: 0; width: 100%; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.05);
+  font-size: 14px; line-height: 1.5; color: rgba(236, 243, 238, 0.85); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.task-desc.empty { background: none; padding: 0; color: var(--muted); font-size: 13px; }
+.task-more .chip-btn { display: inline-flex; align-items: center; gap: 6px; }
+.task.is-open, .day-item.is-open { border-color: rgba(var(--accent-rgb), 0.35); }
+.task-info-input { min-height: 120px; resize: vertical; line-height: 1.5; font: inherit; }

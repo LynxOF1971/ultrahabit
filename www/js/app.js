@@ -21,6 +21,7 @@ import * as priority from './priority.js';
 import * as roadmap from './roadmap.js';
 import * as namaz from './namaz.js';
 import * as notes from './notes.js';
+import * as taskinfo from './taskinfo.js';
 import { NEWS } from './whatsnew.js';
 import { WEB_VERSION } from './version.js';
 import * as reels from './reels.js';
@@ -84,6 +85,8 @@ const icon = {
   pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', 'width="18" height="18"'),
   up: svg('<path d="M12 19V5M6 11l6-6 6 6"/>', 'width="18" height="18"'),
   down: svg('<path d="M12 5v14M6 13l6 6 6-6"/>', 'width="18" height="18"'),
+  pen: svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>', 'width="15" height="15"'),
+  lines: svg('<path d="M5 7h14M5 12h14M5 17h9"/>', 'width="14" height="14"'),
   note: svg('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5"/>', 'width="20" height="20"'),
   checkbox: svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', 'width="16" height="16"'),
   sparkle: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>', 'width="16" height="16"'),
@@ -479,6 +482,65 @@ function renderNav(r) {
 const priorityBtn = (t, pinned) =>
   `<button class="btn-ghost-icon prio-btn ${pinned ? 'on' : ''}" data-act="priority" data-id="${esc(t.id)}" aria-pressed="${pinned}" aria-label="${pinned ? 'Stop priority for' : 'Make priority'}: ${esc(t.title)}" title="Priority">${icon.flag}</button>`;
 
+// Rename a task and write its description.
+function taskEditSheet(id) {
+  const t = state.tasks.find((x) => x.id === id);
+  if (!t) return;
+  document.getElementById('task-sheet')?.remove();
+  const sheet = document.createElement('div');
+  sheet.id = 'task-sheet';
+  sheet.className = 'sheet-backdrop';
+  sheet.innerHTML = `
+    <form class="sheet glass rm-sheet task-sheet" role="dialog" aria-modal="true" aria-labelledby="task-sheet-title" autocomplete="off">
+      <p class="caps" id="task-sheet-title">Edit task</p>
+      <label class="field-label" for="task-edit-title">Name</label>
+      <input id="task-edit-title" name="title" class="input" maxlength="200" required value="${esc(t.title)}">
+      <label class="field-label" for="task-edit-info">Description</label>
+      <textarea id="task-edit-info" name="info" class="input task-info-input" rows="5" maxlength="${taskinfo.MAX}" placeholder="Details, links, steps… Shows when you tap the task.">${esc(taskinfo.detailsOf(t))}</textarea>
+      <div class="sheet-actions">
+        <button type="button" class="btn secondary" data-cancel>Cancel</button>
+        <button class="btn primary">Save</button>
+      </div>
+    </form>`;
+  document.body.appendChild(sheet);
+  const form = sheet.querySelector('form');
+  const close = () => {
+    sheet.classList.add('closing');
+    setTimeout(() => sheet.remove(), 280);
+  };
+  sheet.addEventListener('click', (e) => (e.target === sheet || e.target.closest('[data-cancel]')) && close());
+  setTimeout(() => form.info.focus(), 300);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = form.title.value.trim().replace(/\s+/g, ' ');
+    const info = form.info.value.replace(/\s+$/, '');
+    if (!title) return;
+    close();
+    run(async () => {
+      const patch = {};
+      if (title !== t.title) patch.title = title;
+      if (info.trim() !== taskinfo.detailsOf(t)) {
+        if (taskinfo.online(state.store, state.tasks)) {
+          patch.details = info.trim() || null;
+          taskinfo.forget(t.id);
+        } else taskinfo.keepLocal(t.id, info);
+      }
+      if (Object.keys(patch).length) replaceTask(await state.store.updateTask(t.id, patch));
+      if (patch.title) priority.sync(state.tasks); // the notification and island follow the new name
+      state.openTask = t.id;
+      toast(patch.title ? 'Task renamed.' : 'Saved.');
+    });
+  });
+}
+
+// Under an opened task: its description, and Edit (name and description).
+function taskMore(t, info) {
+  return `<div class="task-more">
+    ${info ? `<p class="task-desc">${esc(info)}</p>` : `<p class="task-desc empty">No description yet.</p>`}
+    <button type="button" class="chip-btn" data-act="task-edit" data-id="${esc(t.id)}">${icon.pen}${info ? 'Edit' : 'Add description'}</button>
+  </div>`;
+}
+
 function taskItem(t) {
   let badge = '';
   if (t.moved_from && t.moved_from > t.due_date) {
@@ -504,14 +566,17 @@ function taskItem(t) {
       : timed
         ? `<button class="timer-chip ${timer.isPaused() ? 'paused' : timer.isUrgent() ? 'urgent' : ''}" data-act="timer-island" data-timer-chip aria-label="Timer for ${esc(t.title)}">${icon.timer}<span>${timer.format(timer.remaining())}</span></button>`
         : `<button class="btn-ghost-icon timer-btn" data-act="timer-open" data-id="${esc(t.id)}" aria-label="Set a timer for ${esc(t.title)}" title="Focus timer">${icon.timer}</button>`;
-  return `<li class="task ${t.done ? 'is-done' : ''} ${timed ? 'is-timed' : ''} ${pinned ? 'is-priority' : ''}" data-key="task-${esc(t.id)}">
-    <label class="task-main">
-      <input type="checkbox" data-act="toggle" data-id="${esc(t.id)}" ${t.done ? 'checked' : ''}>
-      <span class="task-text"><span class="task-title"><span class="strike">${esc(t.title)}</span></span>${badge}</span>
-    </label>
+  const open = state.openTask === t.id;
+  const info = taskinfo.detailsOf(t);
+  return `<li class="task ${t.done ? 'is-done' : ''} ${timed ? 'is-timed' : ''} ${pinned ? 'is-priority' : ''} ${open ? 'is-open' : ''}" data-key="task-${esc(t.id)}">
+    <div class="task-main">
+      <label class="task-check"><input type="checkbox" data-act="toggle" data-id="${esc(t.id)}" ${t.done ? 'checked' : ''} aria-label="Done: ${esc(t.title)}"></label>
+      <button type="button" class="task-text" data-act="task-open" data-id="${esc(t.id)}" aria-expanded="${open}"><span class="task-title"><span class="strike">${esc(t.title)}</span>${info ? `<span class="has-info" title="Has a description">${icon.lines}</span>` : ''}</span>${badge}</button>
+    </div>
     ${timerBtn}
     ${flagBtn}
     <button class="btn-ghost-icon" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}" title="Delete">${icon.trash}</button>
+    ${open ? taskMore(t, info) : ''}
   </li>`;
 }
 
@@ -609,11 +674,12 @@ function renderFuture() {
           <div class="date-col"><div class="dow">${esc(D.weekdayShort(d))}</div><div class="num">${D.dayNum(d)}</div></div>
           <ul class="day-items">${items
             .map(
-              (t) => `<li class="day-item" data-key="task-${esc(t.id)}"><label class="task-main">
-                <input type="checkbox" data-act="toggle" data-id="${esc(t.id)}" aria-label="Finish ${esc(t.title)} early">
-                <span class="task-title">${esc(t.title)}</span></label>
+              (t) => `<li class="day-item ${state.openTask === t.id ? 'is-open' : ''}" data-key="task-${esc(t.id)}"><div class="task-main">
+                <label class="task-check"><input type="checkbox" data-act="toggle" data-id="${esc(t.id)}" aria-label="Finish ${esc(t.title)} early"></label>
+                <button type="button" class="task-text" data-act="task-open" data-id="${esc(t.id)}" aria-expanded="${state.openTask === t.id}"><span class="task-title">${esc(t.title)}${taskinfo.detailsOf(t) ? `<span class="has-info">${icon.lines}</span>` : ''}</span></button></div>
               ${priorityBtn(t, priority.isPriority(t.id))}
-              <button class="btn-ghost-icon" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}">${icon.trash}</button></li>`
+              <button class="btn-ghost-icon" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}">${icon.trash}</button>
+              ${state.openTask === t.id ? taskMore(t, taskinfo.detailsOf(t)) : ''}</li>`
             )
             .join('')}</ul>
         </section>`
@@ -2174,8 +2240,22 @@ async function loadMine() {
   state.tasks = tasks;
   priority.sync(tasks);
   await carryPriority();
+  moveDetailsUp();
   state.habits = habits;
   state.habitLogs = habitLogs;
+}
+
+// Descriptions written before the database had the column go up once it has it.
+async function moveDetailsUp() {
+  if (!taskinfo.online(state.store, state.tasks) || state.store.mode === 'demo') return;
+  for (const { id, details } of taskinfo.pendingUp(state.tasks)) {
+    try {
+      replaceTask(await state.store.updateTask(id, { details }));
+      taskinfo.forget(id);
+    } catch {
+      return; // try again next time
+    }
+  }
 }
 
 // A new day: unfinished priority tasks come along to today instead of slipping into Past.
@@ -2387,6 +2467,11 @@ const actions = {
     render();
   },
   'roadmap-edit': (el) => roadmapStepSheet(el.dataset.id),
+  'task-open': (el) => {
+    state.openTask = state.openTask === el.dataset.id ? null : el.dataset.id;
+    render();
+  },
+  'task-edit': (el) => taskEditSheet(el.dataset.id),
   'note-new': () => {
     const n = notes.create();
     openNote(n.id);

@@ -2,6 +2,9 @@
 // Add an entry for each release that brings something people should know about.
 // Each item: [emoji, title, one line].
 export const NEWS = {
+  '1.36.0': [
+    ['📝', 'Task descriptions', 'Tap a task to see its description. Tap Edit to write one or rename the task.'],
+  ],
   '1.35.0': [
     ['🚩', 'Up to 3 priority tasks', 'Flag up to three tasks. They sit at the top of Today in the order you flagged them.'],
     ['📌', 'Priority never slips into Past', 'An unfinished priority task comes along to the next day instead of losing points.'],

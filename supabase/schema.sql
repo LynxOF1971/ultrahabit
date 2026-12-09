@@ -58,6 +58,9 @@ create table if not exists public.tasks (
 
 create index if not exists tasks_user_due_idx on public.tasks (user_id, due_date);
 
+-- 1.36: a description under each task (shown when you tap the task).
+alter table public.tasks add column if not exists details text check (char_length(details) <= 2000);
+
 alter table public.tasks enable row level security;
 
 create policy "owner reads own tasks"
