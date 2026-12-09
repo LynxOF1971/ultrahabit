@@ -1,18 +1,18 @@
 {
   "web": {
-    "version": "1.34.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.34.0/web.zip",
-    "checksum": "6f47349e46abf016b8a0593294ec0fd13c1b8811a6b36a1d96379907b1e6af89",
-    "minNative": 34,
-    "notes": "Notes: numbered lists, bullets, checklists and Clean up. Smart reminders for priority notes (write 'tomorrow at 5pm' and tap). Notes widget. Update news after every update.",
-    "date": "2026-12-09T06:21:31.164Z"
+    "version": "1.35.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.35.0/web.zip",
+    "checksum": "b75df257502377135b81bffa8d463669a19020ef74eb34d778daef70ff8d5e3d",
+    "minNative": 35,
+    "notes": "Up to 3 priority tasks. Priority tasks never slip into Past. The island shows one word from the task (go bazar and buy fruits → Fruits).",
+    "date": "2026-12-09T21:09:52.452Z"
   },
   "apk": {
-    "versionCode": 34,
-    "version": "1.34.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.34.0/UltraHabit.apk",
-    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.34.0/UltraHabit-1.34.0.apk",
-    "notes": "Notes: numbered lists, bullets, checklists and Clean up. Smart reminders for priority notes (write 'tomorrow at 5pm' and tap). Notes widget. Update news after every update.",
-    "date": "2026-12-09T06:21:31.164Z"
+    "versionCode": 35,
+    "version": "1.35.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.35.0/UltraHabit.apk",
+    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.35.0/UltraHabit-1.35.0.apk",
+    "notes": "Up to 3 priority tasks. Priority tasks never slip into Past. The island shows one word from the task (go bazar and buy fruits → Fruits).",
+    "date": "2026-12-09T21:09:52.452Z"
   }
 }
