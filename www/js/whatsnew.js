@@ -2,7 +2,7 @@
 // Add an entry for each release that brings something people should know about.
 // Each item: [emoji, title, one line].
 export const NEWS = {
-  '1.36.0': [
+  '1.35.1': [
     ['📝', 'Task descriptions', 'Tap a task to see its description. Tap Edit to write one or rename the task.'],
   ],
   '1.35.0': [

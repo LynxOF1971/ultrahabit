@@ -1748,7 +1748,7 @@ button.rm-label:active { background: rgba(255, 255, 255, 0.06); }
 .wn-list b { display: block; font-size: 15px; }
 .wn-list small { display: block; font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 1px; }
 
-/* ───────── 1.36 · Task descriptions ───────── */
+/* ───────── 1.35.1 · Task descriptions ───────── */
 .task, .day-item { flex-wrap: wrap; }
 .task-main { cursor: default; }
 .task-check { display: grid; place-items: center; margin: -10px; padding: 10px; cursor: pointer; flex: none; }

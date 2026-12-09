@@ -1,7 +1,7 @@
 // Task descriptions: a few lines under a task, hidden until you tap the task.
 //
 // Kept in the database (tasks.details) when it has that column (supabase/schema.sql,
-// added in 1.36). Until then, and when offline at first, they're kept on this phone and moved
+// added in 1.35.1). Until then, and when offline at first, they're kept on this phone and moved
 // up to the database by themselves once the column exists (app.js moveDetailsUp).
 const KEY = 'ultrahabit-task-details';
 
