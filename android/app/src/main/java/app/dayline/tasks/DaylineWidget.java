@@ -96,4 +96,7 @@ public class DaylineWidget extends BaseWidget {
         int left = f ? Math.max(0, s.optInt("total", 0) - s.optInt("done", 0)) : 0;
         return "UltraHabit: " + left + " tasks left today";
     }
+
+    @Override
+    String opens() { return "today"; }
 }

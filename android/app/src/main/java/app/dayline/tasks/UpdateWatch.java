@@ -22,25 +22,26 @@ import org.json.JSONObject;
 
 // "Update available" notification, even when UltraHabit is closed. No server needed.
 //
-// A few times a day (only when online) Android wakes this job. It reads updates.json
-// from the website, the same file the app checks, and if there's a newer APK it posts
-// one notification. Tapping it opens the app, which shows the "Update available" card.
-// Each version is announced once. The app turns this on and off (AppUpdatePlugin.watch),
-// following the "Allow notifications" switch in Settings.
+// Every few hours (only when online) Android wakes this job. It reads updates.json
+// from the website, the same file the app checks. A newer APK, or newer screens (web part)
+// that this APK can run, gets one notification with a short brief of what's new.
+// Tapping it opens the app, which updates. Each version is announced once.
 public class UpdateWatch extends JobService {
     static final int JOB_ID = 8201, NOTE_ID = 8202;
     static final String PREFS = "ultrahabit_update_watch";
     static final String CHANNEL = "ultrahabit-updates";
-    static final long EVERY = 6L * 60 * 60 * 1000; // about every 6 hours
+    static final long EVERY = 3L * 60 * 60 * 1000; // about every 3 hours
 
-    static void schedule(Context c, String updatesUrl, String filesPrefix, int color) {
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+    static void schedule(Context c, String updatesUrl, String filesPrefix, int color, String webVersion) {
+        SharedPreferences.Editor e = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("url", updatesUrl)
             .putString("files", filesPrefix)
-            .putInt("color", color)
-            .apply();
+            .putInt("color", color);
+        if (webVersion != null) e.putString("web", webVersion);
+        e.apply();
         JobScheduler js = c.getSystemService(JobScheduler.class);
-        if (js.getPendingJob(JOB_ID) != null) return; // already set up
+        JobInfo pending = js.getPendingJob(JOB_ID);
+        if (pending != null && pending.getIntervalMillis() == EVERY) return; // already set up
         JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(c, UpdateWatch.class))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPeriodic(EVERY)
@@ -78,21 +79,51 @@ public class UpdateWatch extends JobService {
         if (url == null || files == null) return;
 
         JSONObject latest = new JSONObject(fetch(url + "?t=" + System.currentTimeMillis()));
-        JSONObject apk = latest.optJSONObject("apk");
-        if (apk == null) return;
-        int code = apk.optInt("versionCode", 0);
-        String link = apk.optString("url", "");
-        if (!link.startsWith(files)) return; // only our own GitHub releases
-
         PackageInfo info = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
         long installed = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
-        if (code <= installed || code <= p.getInt("announced", 0)) return;
+        int color = p.getInt("color", 0xFFB8F35A);
 
-        notify(c, apk.optString("version", ""), apk.optString("notes", ""), p.getInt("color", 0xFFB8F35A));
-        p.edit().putInt("announced", code).apply();
+        JSONObject apk = latest.optJSONObject("apk");
+        if (apk != null && apk.optString("url", "").startsWith(files)) { // only our own GitHub releases
+            int code = apk.optInt("versionCode", 0);
+            if (code > installed) {
+                if (code > p.getInt("announced", 0)) {
+                    notify(c, apk.optString("version", ""), apk.optString("notes", ""), color, true);
+                    p.edit().putInt("announced", code).apply();
+                }
+                return;
+            }
+        }
+
+        // New screens (no reinstall): the app downloads them itself when opened.
+        JSONObject web = latest.optJSONObject("web");
+        String have = p.getString("web", null);
+        if (web == null || have == null || !web.optString("url", "").startsWith(files)) return;
+        String v = web.optString("version", "");
+        if (web.optInt("minNative", 0) > installed || newer(v, have) <= 0 || newer(v, p.getString("announcedWeb", "0")) <= 0) return;
+        notify(c, v, web.optString("notes", ""), color, false);
+        p.edit().putString("announcedWeb", v).apply();
     }
 
-    static void notify(Context c, String version, String notes, int color) {
+    // "1.10.2" vs "1.9.0" → 1
+    static int newer(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int d = num(x, i) - num(y, i);
+            if (d != 0) return Integer.signum(d);
+        }
+        return 0;
+    }
+
+    static int num(String[] parts, int i) {
+        try {
+            return i < parts.length ? Integer.parseInt(parts[i].trim()) : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    static void notify(Context c, String version, String notes, int color, boolean install) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_HIGH);
@@ -102,16 +133,17 @@ public class UpdateWatch extends JobService {
         Intent open = new Intent(c, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 9, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String body = notes.isEmpty() ? "Tap to update. Your tasks and points stay as they are." : notes;
+        String foot = install ? "Tap to update. Your tasks, notes and points stay as they are." : "Open UltraHabit to get it. It updates by itself.";
+        String body = notes.isEmpty() ? foot : "What's new: " + notes + "\n\n" + foot;
         Notification.Builder b = (Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c))
             .setSmallIcon(R.drawable.ic_stat_dayline)
             .setColor(color)
-            .setContentTitle("Update available · UltraHabit " + version)
-            .setContentText(body)
+            .setContentTitle((install ? "Update available · UltraHabit " : "New in UltraHabit ") + version)
+            .setContentText(notes.isEmpty() ? foot : notes)
             .setStyle(new Notification.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setContentIntent(tap)
-            .addAction(new Notification.Action.Builder(null, "Update", tap).build());
+            .addAction(new Notification.Action.Builder(null, install ? "Update" : "Open", tap).build());
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
         nm.notify(NOTE_ID, b.build());
     }

@@ -126,11 +126,11 @@ async function check(p) {
 }
 
 // Lets Android check for new versions while the app is closed and post
-// "Update available" (UpdateWatch.java). Off when notifications are switched off.
+// "Update available" with a short brief of what's new (UpdateWatch.java).
 export function watchInBackground(enabled, color) {
   const p = getPlugins();
   if (!p) return;
-  p.app.watch({ enabled, url: config.UPDATES_URL, files: RELEASES, color }).catch(() => {});
+  p.app.watch({ enabled, url: config.UPDATES_URL, files: RELEASES, color, web: WEB_VERSION }).catch(() => {});
 }
 
 // Switches to a downloaded screens update right now (the app reloads into it).

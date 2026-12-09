@@ -118,4 +118,7 @@ public class RoadmapWidget extends BaseWidget {
         JSONObject r = signedIn(s) ? s.optJSONObject("roadmap") : null;
         return r == null ? "UltraHabit roadmap" : "Roadmap " + r.optString("title") + ": " + r.optInt("done") + " of " + r.optJSONArray("steps").length() + " steps";
     }
+
+    @Override
+    String opens() { return "roadmap"; }
 }

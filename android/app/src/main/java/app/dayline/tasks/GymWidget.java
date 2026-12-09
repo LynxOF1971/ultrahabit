@@ -78,4 +78,7 @@ public class GymWidget extends BaseWidget {
         JSONObject w = g == null ? null : g.optJSONObject("today");
         return g == null ? "UltraHabit gym plan" : "Gym: " + (w == null ? "rest day" : w.optString("name"));
     }
+
+    @Override
+    String opens() { return "gym"; }
 }

@@ -5,6 +5,7 @@
     <string name="package_name">app.dayline.tasks</string>
     <string name="custom_url_scheme">app.dayline.tasks</string>
     <string name="widget_description">What\'s left to do today, at a glance</string>
+    <string name="widget_notes_desc">Your notes, priority first, with the next reminder</string>
     <string name="widget_gym_desc">Today\'s workout and your gym week</string>
     <string name="widget_roadmap_desc">Your roadmap as a road, and the next step</string>
     <string name="widget_pomodoro_desc">Pomodoro with a live clock. Start, pause and skip right here</string>

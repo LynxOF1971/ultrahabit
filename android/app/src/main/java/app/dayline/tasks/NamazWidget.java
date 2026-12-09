@@ -139,4 +139,7 @@ public class NamazWidget extends BaseWidget {
     String describe(JSONObject s, String today) {
         return "UltraHabit namaz times";
     }
+
+    @Override
+    String opens() { return "namaz"; }
 }

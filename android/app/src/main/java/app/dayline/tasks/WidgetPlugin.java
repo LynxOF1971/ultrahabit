@@ -25,4 +25,15 @@ public class WidgetPlugin extends Plugin {
         BaseWidget.refreshAll(ctx);
         call.resolve();
     }
+
+    // The screen a widget tap asked for ("notes", "note-new", …), once.  opened() → { route }
+    @PluginMethod
+    public void opened(PluginCall call) {
+        android.content.SharedPreferences p = getContext().getSharedPreferences(BaseWidget.PREFS, Context.MODE_PRIVATE);
+        String r = p.getString(MainActivity.OPEN_ROUTE, null);
+        if (r != null) p.edit().remove(MainActivity.OPEN_ROUTE).apply();
+        com.getcapacitor.JSObject out = new com.getcapacitor.JSObject();
+        out.put("route", r);
+        call.resolve(out);
+    }
 }

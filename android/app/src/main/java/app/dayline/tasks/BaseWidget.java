@@ -25,7 +25,7 @@ public abstract class BaseWidget extends AppWidgetProvider {
     // Widgets refreshed whenever the app saves new data.
     @SuppressWarnings("unchecked")
     static final Class<? extends BaseWidget>[] ALL = new Class[] {
-        DaylineWidget.class, GymWidget.class, RoadmapWidget.class, PomodoroWidget.class, NamazWidget.class,
+        DaylineWidget.class, NotesWidget.class, GymWidget.class, RoadmapWidget.class, PomodoroWidget.class, NamazWidget.class,
     };
 
     // Paint this widget's tile into `a`.
@@ -38,11 +38,27 @@ public abstract class BaseWidget extends AppWidgetProvider {
     int defaultWidth() { return 300; }
     int defaultHeight() { return 150; }
 
-    // What a tap does: open the app (the quote widget overrides this).
+    // The app screen a tap opens ("notes", "gym", …), or null for the app as it was.
+    String opens() { return null; }
+
+    // The layout holding the painted picture (a widget may add tap areas on top).
+    int layout() { return R.layout.widget_canvas; }
+
+    // Extra tap areas for layouts that have them.
+    void extras(Context ctx, RemoteViews v) {}
+
+    // What a tap does: open the app, on this widget's screen.
     PendingIntent tapAction(Context ctx) {
+        return openIntent(ctx, opens());
+    }
+
+    // Opens UltraHabit; js/widget.js reads `route` and goes to that screen.
+    static PendingIntent openIntent(Context ctx, String route) {
         Intent open = new Intent(ctx, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (route != null) open.putExtra(MainActivity.OPEN_ROUTE, route);
+        int code = route == null ? 0 : 100 + Math.abs(route.hashCode() % 1000);
+        return PendingIntent.getActivity(ctx, code, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     RemoteViews drawFor(Context ctx, AppWidgetManager manager, int id, JSONObject s, String today) {
@@ -64,10 +80,11 @@ public abstract class BaseWidget extends AppWidgetProvider {
             a.card(Art.ACCENT, 0.4f, 0);
             a.message("Open UltraHabit");
         }
-        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_canvas);
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), layout());
         v.setImageViewBitmap(R.id.canvas, a.bmp);
         v.setContentDescription(R.id.canvas, describe(s, today));
         v.setOnClickPendingIntent(R.id.widget_root, tapAction(ctx));
+        extras(ctx, v);
         return v;
     }
 

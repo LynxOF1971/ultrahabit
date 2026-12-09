@@ -22,6 +22,14 @@ const ID_MAX = 7999;
 
 const CHANNELS = [
   {
+    id: 'ultrahabit-notes',
+    name: 'Note reminders',
+    description: 'Reminders for your priority notes',
+    importance: 5,
+    visibility: 1,
+    vibration: true,
+  },
+  {
     id: 'ultrahabit-namaz',
     name: 'Namaz',
     description: 'At each prayer time, and a gentle check if you have not prayed yet',
@@ -86,7 +94,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // Pure planning step, so it can be tested without a phone.
 // tasksByDay: { 'YYYY-MM-DD': [{ title, done }] } for today and tomorrow.
 // workouts: { 'YYYY-MM-DD': { at: 'HH:MM', title, body } } from the gym plan (js/gym.js).
-export function planReminders({ now, days, tasksByDay, workouts = {}, prayers = [], settings = DEFAULT_SETTINGS, quotes = QUOTES, random = Math.random }) {
+export function planReminders({ now, days, tasksByDay, workouts = {}, prayers = [], noteAlerts = [], settings = DEFAULT_SETTINGS, quotes = QUOTES, random = Math.random }) {
   const out = [];
   let id = ID_BASE;
   const add = (n) => {
@@ -104,6 +112,8 @@ export function planReminders({ now, days, tasksByDay, workouts = {}, prayers = 
       extra: { kind: 'namaz', day: p.day, prayer: p.prayer },
     });
   }
+  // Priority notes asked for these, so they don't depend on the task reminders either.
+  for (const n of noteAlerts) add({ at: n.at, channelId: 'ultrahabit-notes', title: n.title, body: n.body, note: true, extra: n.extra });
   if (!settings.notifications) return out;
 
   for (const day of days) {
@@ -191,7 +201,10 @@ function setup(p) {
       for (const ch of CHANNELS) await p.createChannel(ch).catch(() => {});
       await p
         .registerActionTypes({
-          types: [{ id: 'namaz', actions: [{ id: 'prayed', title: 'Prayed ✓' }, { id: 'snooze', title: 'In 10 min' }] }],
+          types: [
+            { id: 'namaz', actions: [{ id: 'prayed', title: 'Prayed ✓' }, { id: 'snooze', title: 'In 10 min' }] },
+            { id: 'note', actions: [{ id: 'done', title: 'Done ✓' }, { id: 'later', title: 'In 1 hour' }] },
+          ],
         })
         .catch(() => {});
       return true;
@@ -202,13 +215,13 @@ function setup(p) {
 
 async function cancelOurs(p) {
   const { notifications = [] } = await p.getPending();
-  // (not the "In 10 min" snooze or the test notification, which sit at the top of the range)
-  const ours = notifications.filter((n) => n.id >= ID_BASE && n.id < ID_MAX - 1).map((n) => ({ id: n.id }));
+  // (not the snoozes or the test notification, which sit at the top of the range)
+  const ours = notifications.filter((n) => n.id >= ID_BASE && n.id < ID_MAX - 2).map((n) => ({ id: n.id }));
   if (ours.length) await p.cancel({ notifications: ours });
 }
 
 // signedIn false → remove all reminders (someone signed out).
-export async function syncReminders({ signedIn, today, tomorrow, tasks, workouts = {}, prayers = [], settings = DEFAULT_SETTINGS }) {
+export async function syncReminders({ signedIn, today, tomorrow, tasks, workouts = {}, prayers = [], noteAlerts = [], settings = DEFAULT_SETTINGS }) {
   const p = getPlugin();
   if (!p) return;
 
@@ -218,14 +231,14 @@ export async function syncReminders({ signedIn, today, tomorrow, tasks, workouts
       .filter((t) => t.due_date === d && !t.dropped)
       .map((t) => ({ title: t.title, done: !!t.done }));
   }
-  const key = JSON.stringify({ signedIn, today, tasksByDay, workouts, prayers, settings, color: currentTheme().hex });
+  const key = JSON.stringify({ signedIn, today, tasksByDay, workouts, prayers, noteAlerts, settings, color: currentTheme().hex });
   if (key === lastKey) return; // nothing changed since the last plan
   lastKey = key;
 
   try {
     if (!signedIn) return await cancelOurs(p);
     if (!(await setup(p))) return;
-    const plan = planReminders({ now: new Date(), days: [today, tomorrow], tasksByDay, workouts, prayers, settings });
+    const plan = planReminders({ now: new Date(), days: [today, tomorrow], tasksByDay, workouts, prayers, noteAlerts, settings });
     await cancelOurs(p);
     if (!plan.length) return;
     await p.schedule({
@@ -238,7 +251,7 @@ export async function syncReminders({ signedIn, today, tomorrow, tasks, workouts
         smallIcon: 'ic_stat_dayline',
         iconColor: n.red ? '#EF4444' : n.namaz ? '#5EEAD4' : currentTheme().hex,
         schedule: { at: n.at, allowWhileIdle: true },
-        ...(n.namaz ? { actionTypeId: 'namaz', extra: n.extra } : {}),
+        ...(n.namaz ? { actionTypeId: 'namaz', extra: n.extra } : n.note ? { actionTypeId: 'note', extra: n.extra } : {}),
       })),
     });
   } catch {
@@ -275,6 +288,30 @@ export async function snoozeNamaz(title, body, extra, minutes = 10) {
           smallIcon: 'ic_stat_dayline',
           iconColor: '#5EEAD4',
           actionTypeId: 'namaz',
+          extra,
+          schedule: { at: new Date(Date.now() + minutes * 60000), allowWhileIdle: true },
+        },
+      ],
+    })
+    .catch(() => {});
+}
+
+// A priority note again in a while ("In 1 hour").
+export async function snoozeNote(title, body, extra, minutes = 60) {
+  const p = getPlugin();
+  if (!p || !(await setup(p))) return;
+  await p
+    .schedule({
+      notifications: [
+        {
+          id: ID_MAX - 2,
+          title,
+          body,
+          largeBody: body,
+          channelId: 'ultrahabit-notes',
+          smallIcon: 'ic_stat_dayline',
+          iconColor: currentTheme().hex,
+          actionTypeId: 'note',
           extra,
           schedule: { at: new Date(Date.now() + minutes * 60000), allowWhileIdle: true },
         },

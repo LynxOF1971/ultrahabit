@@ -2,8 +2,8 @@ import { createStore } from './store.js';
 import { config } from './config.js';
 import * as D from './dates.js';
 import { RULES, summarize, countsFromTasks, scoreDays } from './scoring.js';
-import { updateWidget } from './widget.js';
-import { syncReminders, notificationsAvailable, notificationPermission, sendTestNotification, ensureNotifications, onNotificationAction, snoozeNamaz, cancelSnooze } from './notify.js';
+import { updateWidget, openedRoute } from './widget.js';
+import { syncReminders, notificationsAvailable, notificationPermission, sendTestNotification, ensureNotifications, onNotificationAction, snoozeNamaz, snoozeNote, cancelSnooze } from './notify.js';
 import * as timer from './timer.js';
 import { THEMES, currentTheme, setTheme, applyTheme } from './theme.js';
 
@@ -20,6 +20,9 @@ import * as pomo from './pomodoro.js';
 import * as priority from './priority.js';
 import * as roadmap from './roadmap.js';
 import * as namaz from './namaz.js';
+import * as notes from './notes.js';
+import { NEWS } from './whatsnew.js';
+import { WEB_VERSION } from './version.js';
 import * as reels from './reels.js';
 
 let $view = document.getElementById('view'); // screens draw into a draft copy, see render()
@@ -81,6 +84,9 @@ const icon = {
   pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', 'width="18" height="18"'),
   up: svg('<path d="M12 19V5M6 11l6-6 6 6"/>', 'width="18" height="18"'),
   down: svg('<path d="M12 5v14M6 13l6 6 6-6"/>', 'width="18" height="18"'),
+  note: svg('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5"/>', 'width="20" height="20"'),
+  checkbox: svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', 'width="16" height="16"'),
+  sparkle: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>', 'width="16" height="16"'),
   grip: svg('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>', 'width="18" height="18" stroke-width="3"'),
   flag: svg('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', 'width="18" height="18"'),
   bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', 'width="18" height="18"'),
@@ -211,7 +217,7 @@ function getAppHint() {
 
 function route() {
   const r = location.hash.replace('#', '');
-  return ['today', 'past', 'future', 'habits', 'gym', 'roadmap', 'namaz', 'profile', 'rank', 'points', 'settings'].includes(r) ? r : 'today';
+  return ['today', 'past', 'future', 'habits', 'gym', 'roadmap', 'namaz', 'notes', 'profile', 'rank', 'points', 'settings'].includes(r) ? r : 'today';
 }
 
 // ───────────────────────── derived data ─────────────────────────
@@ -461,6 +467,7 @@ function renderNav(r) {
   morph($nav, `<div class="tabbar-inner" data-pill="nav">
     ${link('tasks', '#today', 'Tasks', icon.list)}
     ${link('habits', '#habits', 'Habits', icon.habit)}
+    ${link('notes', '#notes', 'Notes', icon.note)}
     ${link('rank', '#rank', 'Rank', icon.trophy)}
     ${link('profile', '#profile', 'Profile', icon.user)}
   </div>`);
@@ -830,6 +837,284 @@ function namazCard() {
     </div>
   </a>`;
 }
+
+// ── Notes ──
+
+// A note's text as lines: headings, bullets, numbered items, checkboxes you can tick, lines.
+function noteHTML(body, id, maxLines = 0) {
+  let lines = body.split('\n');
+  const cut = maxLines && lines.length > maxLines;
+  if (cut) lines = lines.slice(0, maxLines);
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const out = lines.map((l, i) => {
+    const ind = (l.match(/^\s*/)[0].length / 2) | 0;
+    const st = ind ? ` style="--ind:${Math.min(ind, 4)}"` : '';
+    const t = l.trim();
+    let m;
+    if (!t) return '<div class="nl-gap"></div>';
+    if (/^(-{3,}|—+)$/.test(t)) return '<hr class="nl-hr">';
+    if ((m = t.match(/^#{1,2}\s+(.*)$/))) return `<div class="nl-h">${inline(m[1])}</div>`;
+    if ((m = t.match(/^(\d+)[.)]\s+(.*)$/))) return `<div class="nl-li nl-num"${st}><span class="nl-mark">${m[1]}.</span><span>${inline(m[2])}</span></div>`;
+    if ((m = t.match(/^•\s+(.*)$/))) return `<div class="nl-li"${st}><span class="nl-mark nl-dot"></span><span>${inline(m[1])}</span></div>`;
+    if ((m = t.match(/^([☐☑])\s*(.*)$/))) {
+      const on = m[1] === '☑';
+      return `<div class="nl-li nl-chk ${on ? 'on' : ''}"${st}><button class="nl-box" data-act="note-check" data-id="${esc(id)}" data-line="${i}" aria-pressed="${on}" aria-label="${on ? 'Untick' : 'Tick'}">${icon.check}</button><span>${inline(m[2])}</span></div>`;
+    }
+    return `<div class="nl-p"${st}>${inline(t)}</div>`;
+  });
+  return out.join('') + (cut ? '<div class="nl-more">…</div>' : '');
+}
+
+function noteCard(n) {
+  const at = notes.nextAt(n);
+  const c = notes.checkCount(n.body);
+  const hasTitle = !!n.title.trim();
+  const body = hasTitle ? n.body : n.body.split('\n').slice(1).join('\n');
+  return `<article class="note-card glass ${n.priority ? 'pri' : ''}" data-act="note-open" data-id="${esc(n.id)}" data-text="${esc((n.title + ' ' + n.body).toLowerCase())}">
+    <h3>${n.priority ? `<span class="note-flag">${icon.flag}</span>` : ''}${esc(notes.titleOf(n))}</h3>
+    ${body.trim() ? `<div class="note-render">${noteHTML(body, n.id, 7)}</div>` : ''}
+    ${at || c.total || n.priority ? `<footer>
+      ${at ? `<span class="note-when">${icon.bell}${esc(notes.whenLabel(at))}${n.repeat !== 'none' ? ` · ${n.repeat}` : ''}</span>` : n.priority ? `<span class="note-when soft">${icon.bell}Daily nudge</span>` : ''}
+      ${c.total ? `<span class="note-checks">${c.done}/${c.total}</span>` : ''}
+    </footer>` : ''}
+  </article>`;
+}
+
+function renderNotes() {
+  const open = state.noteId && notes.get(state.noteId);
+  if (open) return renderNoteEditor(open);
+  state.noteId = null;
+  notes.dropEmpty();
+  const all = notes.sorted();
+  const pri = all.filter((n) => n.priority);
+  const rest = all.filter((n) => !n.priority);
+  const p = notes.prefs();
+  const next = all.map((n) => ({ n, at: notes.nextAt(n) })).filter((o) => o.at).sort((a, b) => a.at - b.at)[0];
+  $view.innerHTML = `
+    <header class="page-head row">
+      <div><h1>Notes</h1><p class="lede">${all.length ? `${all.length} note${all.length === 1 ? '' : 's'}${pri.length ? ` · ${pri.length} priority` : ''}` : 'Write it down. Priority notes remind you.'}</p></div>
+      <button class="btn primary note-new-btn" data-act="note-new">${icon.plus}New</button>
+    </header>
+    ${
+      next
+        ? `<button class="note-next glass" data-act="note-open" data-id="${esc(next.n.id)}">
+            <span class="note-next-ic">${icon.bell}</span>
+            <span class="grow"><small>Next reminder · ${esc(notes.whenLabel(next.at))}</small><b>${esc(notes.titleOf(next.n))}</b></span>
+          </button>`
+        : ''
+    }
+    ${all.length > 3 ? `<input id="note-search" class="input note-search" type="search" placeholder="Search notes" autocomplete="off" value="${esc(state.noteQuery || '')}">` : ''}
+    ${pri.length ? `<div class="section-head"><h2>Priority</h2><span class="muted">reminds you</span></div><div class="note-grid">${pri.map(noteCard).join('')}</div>` : ''}
+    ${rest.length ? `<div class="section-head"><h2>${pri.length ? 'Other notes' : 'All notes'}</h2><span class="muted">no reminders</span></div><div class="note-grid">${rest.map(noteCard).join('')}</div>` : ''}
+    ${
+      all.length
+        ? ''
+        : `<button class="note-empty glass" data-act="note-new">
+            <span class="note-empty-ic">${icon.note}</span>
+            <b>Your first note</b>
+            <small>Lists, checklists and headings. Write “call Sara tomorrow at 5pm” and UltraHabit offers to remind you.</small>
+          </button>`
+    }
+    <section class="panel glass note-prefs">
+      <label class="switch-row"><span class="grow"><b>Daily nudge</b><small>Priority notes without a time get one gentle reminder a day, taking turns</small></span>
+        <input type="checkbox" class="toggle-switch" data-act="notes-nudge" ${p.nudge ? 'checked' : ''}></label>
+      ${p.nudge ? `<label class="nudge-time"><span>Nudge at</span><input type="time" class="input" data-act="notes-nudge-at" value="${esc(p.nudgeAt)}"></label>` : ''}
+    </section>
+    <p class="footnote">${icon.lock}<span>Only priority notes remind you. Notes are kept on this phone.</span></p>
+  `;
+  filterNotes();
+}
+
+function filterNotes() {
+  const q = (state.noteQuery || '').trim().toLowerCase();
+  document.querySelectorAll('.note-card').forEach((c) => (c.hidden = !!q && !c.dataset.text.includes(q)));
+}
+
+function renderNoteEditor(n) {
+  const at = notes.nextAt(n);
+  const p = notes.prefs();
+  const rep = (v, label) => `<button type="button" data-act="note-repeat" data-v="${v}" ${n.repeat === v ? 'aria-pressed="true" class="on"' : ''}>${label}</button>`;
+  $view.innerHTML = `
+    <header class="note-top">
+      <button class="back link-btn" data-act="note-back">${icon.back}Notes</button>
+      <span class="note-saved" id="note-saved" aria-live="polite"></span>
+      <button class="btn-ghost-icon" data-act="note-delete" aria-label="Delete note">${icon.trash}</button>
+    </header>
+    <div class="note-editor glass ${n.priority ? 'pri' : ''}">
+      <input id="note-title" class="note-title" placeholder="Title" maxlength="120" autocomplete="off" value="${esc(n.title)}">
+      <div class="note-tools" role="toolbar" aria-label="Formatting">
+        <button type="button" data-act="note-fmt" data-kind="head" aria-label="Heading"><b>H</b></button>
+        <button type="button" data-act="note-fmt" data-kind="bullet" aria-label="Bullet list"><span class="tl-dot"></span>List</button>
+        <button type="button" data-act="note-fmt" data-kind="num" aria-label="Numbered list"><b>1.</b>List</button>
+        <button type="button" data-act="note-fmt" data-kind="check" aria-label="Checklist">${icon.checkbox}Checklist</button>
+        <button type="button" data-act="note-fmt" data-kind="line" aria-label="Divider line">—</button>
+        <button type="button" data-act="note-beautify" class="tl-magic" aria-label="Clean up">${icon.sparkle}Clean up</button>
+      </div>
+      <textarea id="note-body" class="note-body" rows="8" placeholder="Start writing…&#10;&#10;1. Numbered list&#10;- Bullet list&#10;[] Checklist">${esc(n.body)}</textarea>
+      <div class="note-smart" id="note-smart" hidden></div>
+    </div>
+    <section class="note-remind glass ${n.priority ? 'on' : ''}">
+      <label class="switch-row">
+        <span class="nr-flag">${icon.flag}</span>
+        <span class="grow"><b>Priority note</b><small>${n.priority ? 'UltraHabit will remind you about this' : 'Off: this note never reminds you'}</small></span>
+        <input type="checkbox" class="toggle-switch" data-act="note-priority" ${n.priority ? 'checked' : ''}>
+      </label>
+      ${
+        n.priority
+          ? `<div class="nr-body">
+              <label class="nr-label" for="note-when">Remind me at</label>
+              <div class="nr-when-row">
+                <input id="note-when" type="datetime-local" class="input" data-act="note-when" value="${esc(n.remindAt || '')}">
+                ${n.remindAt ? `<button type="button" class="btn-ghost-icon" data-act="note-clear-time" aria-label="Remove the time">${icon.close}</button>` : ''}
+              </div>
+              ${n.remindAt ? `<div class="nr-repeat" role="group" aria-label="Repeat">${rep('none', 'Once')}${rep('daily', 'Every day')}${rep('weekly', 'Every week')}</div>` : ''}
+              <p class="nr-hint">${
+                at
+                  ? `${icon.bell}Next: <b>${esc(notes.whenLabel(at))}</b>`
+                  : n.remindAt
+                    ? 'That time has passed. Pick a new one.'
+                    : p.nudge
+                      ? `No time set, so you'll get a gentle nudge at ${esc(p.nudgeAt)} (taking turns with other priority notes).`
+                      : 'No time set. Pick one, or turn on the daily nudge on the Notes screen.'
+              }</p>
+            </div>`
+          : ''
+      }
+    </section>
+  `;
+  requestAnimationFrame(() => {
+    const ta = document.getElementById('note-body');
+    if (ta) growNote(ta);
+    noteSmart();
+  });
+}
+
+function growNote(ta) {
+  ta.style.height = 'auto';
+  ta.style.height = Math.max(180, ta.scrollHeight + 4) + 'px';
+}
+
+// Saves what's typed (shortly after typing stops) and refreshes the widget and reminders.
+let noteSaveTimer = 0;
+function noteTyped() {
+  const id = state.noteId;
+  const title = document.getElementById('note-title');
+  const body = document.getElementById('note-body');
+  if (!id || !title || !body) return;
+  clearTimeout(noteSaveTimer);
+  noteSaveTimer = setTimeout(() => saveNoteNow(), 350);
+  noteSmart();
+}
+
+function saveNoteNow() {
+  clearTimeout(noteSaveTimer);
+  const title = document.getElementById('note-title');
+  const body = document.getElementById('note-body');
+  if (!state.noteId || !title || !body) return;
+  const n = notes.get(state.noteId);
+  if (!n || (n.title === title.value && n.body === body.value)) return;
+  notes.update(state.noteId, { title: title.value, body: body.value });
+  const s = document.getElementById('note-saved');
+  if (s) s.textContent = 'Saved';
+  try {
+    syncWidget();
+  } catch {}
+}
+
+// The "smart" chip: a time spotted in the note, offered as the reminder.
+function noteSmart() {
+  const box = document.getElementById('note-smart');
+  const n = state.noteId && notes.get(state.noteId);
+  if (!box || !n) return;
+  const text = `${document.getElementById('note-title')?.value || ''}\n${document.getElementById('note-body')?.value || ''}`;
+  const hit = notes.detectTime(text);
+  const iso = hit ? notes.localISO(hit.at) : '';
+  if (!hit || (n.priority && n.remindAt === iso) || state.noteSmartNo === iso) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = `<button type="button" class="smart-chip" data-act="note-smart" data-at="${iso}">
+      ${icon.sparkle}<span><small>Spotted “${esc(hit.phrase)}”</small><b>Remind me ${esc(notes.whenLabel(hit.at))}</b></span></button>
+    <button type="button" class="btn-ghost-icon" data-act="note-smart-no" data-at="${iso}" aria-label="No thanks">${icon.close}</button>`;
+}
+
+function openNote(id) {
+  saveNoteNow();
+  state.noteId = id;
+  state.noteSmartNo = null;
+  if (location.hash !== '#notes') location.hash = '#notes';
+  else render();
+  window.scrollTo(0, 0);
+}
+
+function closeNote() {
+  saveNoteNow();
+  state.noteId = null;
+  render();
+  window.scrollTo(0, 0);
+}
+
+// Writing helpers in the note: lists that carry on with Enter, "- " → •, "[] " → ☐.
+document.addEventListener('beforeinput', (e) => {
+  const ta = e.target;
+  if (ta.id !== 'note-body' || !(e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph')) return;
+  if (ta.selectionStart !== ta.selectionEnd) return;
+  const r = notes.continueList(ta.value, ta.selectionStart);
+  if (!r) return;
+  e.preventDefault();
+  ta.value = r.value;
+  ta.setSelectionRange(r.caret, r.caret);
+  growNote(ta);
+  noteTyped();
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'note-body') {
+    const ta = e.target;
+    if (ta.selectionStart === ta.selectionEnd) {
+      const r = notes.autoMarkers(ta.value, ta.selectionStart);
+      if (r) {
+        ta.value = r.value;
+        ta.setSelectionRange(r.caret, r.caret);
+      }
+    }
+    growNote(ta);
+    noteTyped();
+  } else if (e.target.id === 'note-title') noteTyped();
+  else if (e.target.id === 'note-search') {
+    state.noteQuery = e.target.value;
+    filterNotes();
+  }
+});
+// Toolbar buttons keep the keyboard open (they don't take focus from the note).
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.note-tools button')) e.preventDefault();
+});
+document.addEventListener('change', (e) => {
+  const act = e.target.dataset?.act;
+  if (act === 'note-priority') {
+    saveNoteNow();
+    const on = e.target.checked;
+    const n = notes.get(state.noteId);
+    const hit = on && n && !n.remindAt ? notes.detectTime(`${n.title}\n${n.body}`) : null;
+    notes.update(state.noteId, { priority: on, ...(hit ? { remindAt: notes.localISO(hit.at) } : {}) });
+    if (on) {
+      if (notificationsAvailable()) ensureNotifications().catch(() => {});
+      toast(hit ? `Priority. Reminder set for ${notes.whenLabel(hit.at)}.` : 'Priority note: UltraHabit will remind you.');
+    }
+    render();
+  } else if (act === 'note-when') {
+    saveNoteNow();
+    notes.update(state.noteId, { remindAt: e.target.value || null });
+    render();
+  } else if (act === 'notes-nudge') {
+    notes.setPrefs({ nudge: e.target.checked });
+    render();
+  } else if (act === 'notes-nudge-at' && e.target.value) {
+    notes.setPrefs({ nudgeAt: e.target.value });
+    render();
+  }
+});
 
 // ── Namaz ──
 
@@ -1528,7 +1813,7 @@ function renderSettings() {
 
     <section class="panel glass settings">
       <div class="panel-head"><h2>Home-screen widgets</h2><span>Android</span></div>
-      <p class="settings-note">Long-press your home screen, tap Widgets, then UltraHabit. Choose from Tasks, Pomodoro, Gym, Roadmap and Namaz.</p>
+      <p class="settings-note">Long-press your home screen, tap Widgets, then UltraHabit. Choose from Tasks, Notes, Pomodoro, Gym, Roadmap and Namaz.</p>
     </section>
   `;
 
@@ -1726,6 +2011,7 @@ function syncWidget() {
     settings: getSettings(),
     workouts: gym.reminders([state.today, D.addDays(state.today, 1)]),
     prayers: namaz.plan([state.today, D.addDays(state.today, 1)]),
+    noteAlerts: notes.plan([state.today, D.addDays(state.today, 1)]),
   });
   const today = sections().today;
   // Finished tasks keep counting after you delete them, like their points do.
@@ -1754,6 +2040,7 @@ function syncWidget() {
     gym: widgetGym(),
     namaz: widgetNamaz(),
     roadmap: widgetRoadmap(),
+    notes: notes.forWidget(),
     accent: currentTheme().hex,
   });
 }
@@ -1860,6 +2147,7 @@ function drawScreen() {
     gym: renderGym,
     roadmap: renderRoadmap,
     namaz: renderNamaz,
+    notes: renderNotes,
     profile: renderProfile,
     rank: renderRank,
     points: renderPoints,
@@ -2071,6 +2359,77 @@ const actions = {
     render();
   },
   'roadmap-edit': (el) => roadmapStepSheet(el.dataset.id),
+  'note-new': () => {
+    const n = notes.create();
+    openNote(n.id);
+    setTimeout(() => document.getElementById('note-body')?.focus(), 350);
+  },
+  'note-open': (el) => openNote(el.dataset.id),
+  'note-back': () => closeNote(),
+  'note-delete': () => {
+    const n = notes.get(state.noteId);
+    if (n && !notes.isEmpty(n) && !confirm(`Delete “${notes.titleOf(n)}”?`)) return;
+    notes.remove(state.noteId);
+    state.noteId = null;
+    render();
+    if (n && !notes.isEmpty(n)) toast('Note deleted.');
+  },
+  'note-check': (el) => {
+    const n = notes.get(el.dataset.id);
+    if (!n) return;
+    // cards without a title show the body from its second line (the first is the title)
+    const offset = n.title.trim() ? 0 : 1;
+    notes.update(n.id, { body: notes.toggleCheck(n.body, Number(el.dataset.line) + offset) });
+    render();
+  },
+  'note-fmt': (el) => {
+    const ta = document.getElementById('note-body');
+    if (!ta) return;
+    let r;
+    if (el.dataset.kind === 'line') {
+      const at = ta.selectionEnd;
+      const before = ta.value.slice(0, at);
+      const ins = (before && !before.endsWith('\n') ? '\n' : '') + '---\n';
+      r = { value: before + ins + ta.value.slice(at), caret: at + ins.length };
+    } else r = notes.toggleLines(ta.value, ta.selectionStart, ta.selectionEnd, el.dataset.kind);
+    ta.value = r.value;
+    ta.focus();
+    ta.setSelectionRange(r.caret, r.caret);
+    growNote(ta);
+    noteTyped();
+  },
+  'note-beautify': () => {
+    const ta = document.getElementById('note-body');
+    const t = document.getElementById('note-title');
+    if (!ta) return;
+    const before = ta.value;
+    ta.value = notes.beautify(ta.value);
+    if (t && t.value.trim()) t.value = t.value.trim().replace(/^[a-z]/, (c) => c.toUpperCase());
+    growNote(ta);
+    noteTyped();
+    toast(before === ta.value ? 'Already tidy ✨' : 'Cleaned up ✨');
+  },
+  'note-smart': (el) => {
+    saveNoteNow();
+    notes.update(state.noteId, { priority: true, remindAt: el.dataset.at });
+    if (notificationsAvailable()) ensureNotifications().catch(() => {});
+    toast(`Reminder set for ${notes.whenLabel(new Date(el.dataset.at))}.`);
+    render();
+  },
+  'note-smart-no': (el) => {
+    state.noteSmartNo = el.dataset.at;
+    noteSmart();
+  },
+  'note-repeat': (el) => {
+    saveNoteNow();
+    notes.update(state.noteId, { repeat: el.dataset.v });
+    render();
+  },
+  'note-clear-time': () => {
+    saveNoteNow();
+    notes.update(state.noteId, { remindAt: null, repeat: 'none' });
+    render();
+  },
   'reels-enable': () => {
     toast('Find “UltraHabit reels counter” and switch it on.');
     reels.openSettings();
@@ -2424,7 +2783,6 @@ document.addEventListener('change', (e) => {
   if (e.target.matches('[data-act="toggle"]')) actions.toggle(e.target);
   if (e.target.matches('[data-act="setting"]')) {
     saveSettings({ [e.target.dataset.key]: e.target.checked });
-    if (e.target.dataset.key === 'notifications') updater.watchInBackground(e.target.checked, currentTheme().hex);
     render();
   }
   if (e.target.matches('[data-act="reels-on"]')) reels.set({ on: e.target.checked }).then(fillReels);
@@ -2512,8 +2870,27 @@ setInterval(() => {
   if (passed && state.user && document.visibilityState === 'visible') render();
 }, 1000);
 
+// "Done ✓" / "In 1 hour" on a note reminder, or a tap that opens the note.
+function noteAction(actionId, extra) {
+  const n = notes.get(extra.id);
+  if (!n) return;
+  if (actionId === 'done') {
+    if (!extra.nudge) notes.reminderDone(n.id);
+    toast(`Done: ${notes.titleOf(n)} ✓`);
+    if (state.user) render();
+    return;
+  }
+  if (actionId === 'later') {
+    snoozeNote(`⏰ ${notes.titleOf(n)}`, notes.preview(n) || 'Your priority note', extra, 60);
+    toast("We'll remind you again in an hour.");
+    return;
+  }
+  if (state.user) openNote(n.id);
+}
+
 // "Prayed ✓" / "In 10 min" on a Namaz alert.
 onNotificationAction(({ actionId, extra }) => {
+  if (extra?.kind === 'note') return noteAction(actionId, extra);
   if (extra?.kind !== 'namaz') return;
   const i = Number(extra.prayer) || 0;
   const day = extra.day || state.today;
@@ -2944,6 +3321,66 @@ function showUpdateResult(result, manual = false) {
   toast(result.kind === 'offline' ? `Couldn't check: ${result.error || 'are you online?'}` : "You're on the latest version.", result.kind === 'offline');
 }
 
+// A home-screen widget was tapped: go to its screen ("note-new" starts a note).
+async function followWidgetTap() {
+  const r = await openedRoute();
+  if (!r || !state.user) return;
+  if (r === 'note-new') return actions['note-new']();
+  if (r === 'notes') state.noteId = null;
+  if (location.hash !== '#' + r) location.hash = '#' + r;
+  else render();
+}
+
+// "What's new": once after an update, a short brief of what came with it.
+const SEEN_KEY = 'ultrahabit-seen-version';
+function showWhatsNew() {
+  if (!state.user) return;
+  let seen;
+  try {
+    seen = localStorage.getItem(SEEN_KEY);
+    localStorage.setItem(SEEN_KEY, WEB_VERSION);
+  } catch {
+    return;
+  }
+  if (seen === WEB_VERSION) return;
+  // everything new since the version seen last (or just this one)
+  const versions = Object.keys(NEWS)
+    .filter((v) => updater.compareVersions(v, WEB_VERSION) <= 0 && (!seen || updater.compareVersions(v, seen) > 0))
+    .sort((a, b) => updater.compareVersions(b, a));
+  const items = versions.flatMap((v) => NEWS[v]).slice(0, 6);
+  if (!items.length) return;
+  const sheet = document.createElement('div');
+  sheet.id = 'whatsnew-sheet';
+  sheet.className = 'sheet-backdrop';
+  sheet.innerHTML = `
+    <div class="sheet glass whatsnew" role="dialog" aria-modal="true" aria-labelledby="wn-title">
+      <p class="wn-ver">UPDATED TO ${esc(WEB_VERSION)}</p>
+      <h2 id="wn-title">What's new</h2>
+      <ul class="wn-list">${items
+        .map(([ic, title, text]) => `<li><span class="wn-ic" aria-hidden="true">${esc(ic)}</span><span><b>${esc(title)}</b><small>${esc(text)}</small></span></li>`)
+        .join('')}</ul>
+      <div class="sheet-actions">
+        ${NEWS[WEB_VERSION]?.some(([, t]) => t === 'Notes') ? '<button class="btn secondary block" data-wn="notes">Open Notes</button>' : ''}
+        <button class="btn primary block" data-wn="ok">Got it</button>
+      </div>
+    </div>`;
+  document.body.appendChild(sheet);
+  const close = () => {
+    sheet.classList.add('closing');
+    setTimeout(() => sheet.remove(), 280);
+  };
+  sheet.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-wn]');
+    if (e.target === sheet || b) close();
+    if (b?.dataset.wn === 'notes') location.hash = '#notes';
+  });
+}
+
+function whatsNewWhenFree() {
+  if (document.querySelector('.streak-intro, .splash:not(.done), #update-sheet')) return void setTimeout(whatsNewWhenFree, 800);
+  showWhatsNew();
+}
+
 // "Update available" card for a new APK.
 function showUpdateSheet(apk) {
   document.getElementById('update-sheet')?.remove();
@@ -3030,7 +3467,7 @@ async function checkUpdatesNow() {
 
 async function startUpdates() {
   if (!updater.updatesAvailable()) return;
-  updater.watchInBackground(getSettings().notifications, currentTheme().hex);
+  updater.watchInBackground(true, currentTheme().hex); // update news, whatever the reminder switches say
   const v = await updater.installedVersion();
   state.versionLabel = `${v.native || ''}${v.web !== v.native ? ` · screens ${v.web}` : ''}`;
   setTimeout(checkUpdatesNow, 1200); // just after the loading screen
@@ -3152,6 +3589,9 @@ async function start() {
     hideSplash();
   }
   startUpdates();
+  setTimeout(whatsNewWhenFree, 1600);
+  followWidgetTap();
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && followWidgetTap());
   timer.resumeOnLaunch().then(timerButtonsPressed);
   if (timer.isRunning() && timer.hasNotification()) setTimeout(checkTimerOutside, 3500);
   if (state.user) {

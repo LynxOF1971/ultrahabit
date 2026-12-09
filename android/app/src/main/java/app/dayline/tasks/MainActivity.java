@@ -5,6 +5,16 @@ import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    // A widget tap names the screen to open; WidgetPlugin.opened() hands it to the app once.
+    static final String OPEN_ROUTE = "ultrahabit_open";
+
+    static void keepRoute(android.content.Context c, Intent i) {
+        String r = i == null ? null : i.getStringExtra(OPEN_ROUTE);
+        if (r == null) return;
+        c.getSharedPreferences(BaseWidget.PREFS, MODE_PRIVATE).edit().putString(OPEN_ROUTE, r).apply();
+        i.removeExtra(OPEN_ROUTE);
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // Lets the web app send today's progress to the home-screen widget.
@@ -18,6 +28,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         FocusTimer.opened(this, getIntent());
         PriorityTask.opened(this, getIntent());
+        keepRoute(this, getIntent());
     }
 
     // While UltraHabit is on screen it draws its own island, so the one over other apps hides.
@@ -38,6 +49,7 @@ public class MainActivity extends BridgeActivity {
         // Runs before the app comes back on screen, so js/timer.js sees the button press.
         FocusTimer.opened(this, intent);
         PriorityTask.opened(this, intent);
+        keepRoute(this, intent);
         super.onNewIntent(intent);
     }
 }
