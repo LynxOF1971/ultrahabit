@@ -155,14 +155,19 @@ public class FocusTimerPlugin extends Plugin {
         call.resolve();
     }
 
-    // ── Priority task (PriorityTask.java), used by www/js/priority.js ──
-    //   prioritySet({ taskId, title, color })  prioritySet with no taskId clears it
-    //   priorityStatus() → { taskId, action, actionTask }  action: "done" pressed in the notification
+    // ── Priority tasks (PriorityTask.java), used by www/js/priority.js ──
+    //   prioritySet({ items: [{ taskId, title, label }], color })  empty items clears them
+    //   priorityStatus() → { doneTasks: [taskId…] }  "Mark done" pressed in a notification
     @PluginMethod
     public void prioritySet(PluginCall call) {
-        String taskId = call.getString("taskId");
-        if (taskId == null) PriorityTask.clear(getContext());
-        else PriorityTask.set(getContext(), taskId, call.getString("title", "Priority task"), Art.parse(call.getString("color"), FocusTimer.LIME));
+        org.json.JSONArray items = new org.json.JSONArray();
+        try {
+            com.getcapacitor.JSArray a = call.getArray("items");
+            if (a != null) items = new org.json.JSONArray(a.toString());
+            else if (call.getString("taskId") != null) // older screens: one task
+                items.put(new org.json.JSONObject().put("taskId", call.getString("taskId")).put("title", call.getString("title", "Priority task")).put("label", "Priority"));
+        } catch (Exception ignored) {}
+        PriorityTask.set(getContext(), items, Art.parse(call.getString("color"), FocusTimer.LIME));
         call.resolve();
     }
 
@@ -170,10 +175,10 @@ public class FocusTimerPlugin extends Plugin {
     public void priorityStatus(PluginCall call) {
         SharedPreferences p = PriorityTask.prefs(getContext());
         JSObject r = new JSObject();
-        r.put("taskId", p.getString("taskId", null));
-        r.put("action", p.getString("action", null));
-        r.put("actionTask", p.getString("actionTask", null));
-        p.edit().remove("action").remove("actionTask").apply();
+        com.getcapacitor.JSArray done = new com.getcapacitor.JSArray();
+        for (String id : p.getString("doneTasks", "").split(",")) if (!id.isEmpty()) done.put(id);
+        r.put("doneTasks", done);
+        p.edit().remove("doneTasks").remove("action").remove("actionTask").apply();
         call.resolve(r);
     }
 

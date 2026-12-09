@@ -226,12 +226,14 @@ function sections() {
   const t = state.today;
   const live = state.tasks.filter((x) => !x.dropped);
   const byCreated = (a, b) => (a.created_at < b.created_at ? -1 : 1);
-  const pin = priority.current()?.taskId;
+  // Priority tasks never slip into Past: they stay in Today (carryPriority moves their date).
+  const pinned = (x) => !x.done && priority.isPriority(x.id);
+  const pinRank = (x) => (pinned(x) ? priority.rank(x.id) : 9);
   const today = live
-    .filter((x) => x.due_date === t)
-    .sort((a, b) => (a.done !== b.done ? (a.done ? 1 : -1) : (b.id === pin) - (a.id === pin) || byCreated(a, b)));
+    .filter((x) => x.due_date === t || (x.due_date < t && pinned(x)))
+    .sort((a, b) => (a.done !== b.done ? (a.done ? 1 : -1) : pinRank(a) - pinRank(b) || byCreated(a, b)));
   const past = live
-    .filter((x) => x.due_date < t && !x.done)
+    .filter((x) => x.due_date < t && !x.done && !pinned(x))
     .sort((a, b) => (a.due_date === b.due_date ? byCreated(a, b) : a.due_date < b.due_date ? 1 : -1));
   const future = live
     .filter((x) => x.due_date > t)
@@ -488,7 +490,13 @@ function taskItem(t) {
   }
   const timed = timer.current()?.taskId === t.id;
   const pinned = !t.done && priority.isPriority(t.id);
-  if (pinned) badge = `<span class="badge prio">${icon.flag}Priority</span>${badge}`;
+  if (pinned) {
+    const n = priority.list().length;
+    const since = t.moved_from && t.moved_from < state.today ? t.moved_from : t.due_date < state.today ? t.due_date : null;
+    badge = `<span class="badge prio">${icon.flag}${n > 1 ? `Priority ${priority.rank(t.id) + 1}` : 'Priority'} · ${esc(priority.keyword(t.title))}</span>${
+      since ? `<span class="badge amber">Kept from ${esc(D.shortDate(since))}</span>` : ''
+    }`;
+  }
   const flagBtn = t.done ? '' : priorityBtn(t, pinned);
   const timerBtn =
     t.done || t.due_date !== state.today
@@ -2165,8 +2173,23 @@ async function loadMine() {
   ]);
   state.tasks = tasks;
   priority.sync(tasks);
+  await carryPriority();
   state.habits = habits;
   state.habitLogs = habitLogs;
+}
+
+// A new day: unfinished priority tasks come along to today instead of slipping into Past.
+// moved_from keeps the day it was first planned for ("Priority since Mon").
+async function carryPriority() {
+  for (const t of state.tasks) {
+    if (t.done || t.dropped || t.due_date >= state.today || !priority.isPriority(t.id)) continue;
+    try {
+      const since = t.moved_from && t.moved_from < t.due_date ? t.moved_from : t.due_date;
+      replaceTask(await state.store.updateTask(t.id, { due_date: state.today, moved_from: since }));
+    } catch {
+      /* offline: sections() still shows it in Today; tried again next time */
+    }
+  }
 }
 
 async function addHabit(name, target, unit) {
@@ -2195,9 +2218,13 @@ async function run(fn) {
 // Ticks a task on or off. Used by the checkbox and by the timer's "Mark done".
 async function setDone(task, checked) {
   if (checked) timer.forget(task.id);
-  if (checked && priority.isPriority(task.id)) priority.clear();
+  const wasPinned = checked && priority.isPriority(task.id);
+  if (wasPinned) priority.remove(task.id);
   let patch = { done: checked };
-  if (checked && task.due_date > state.today) {
+  if (wasPinned && task.due_date < state.today) {
+    // a priority task from an earlier day that hasn't been carried over yet: it counts today
+    patch = { done: true, due_date: state.today, moved_from: task.moved_from || task.due_date };
+  } else if (checked && task.due_date > state.today) {
     // Finished a Future task early: it moves to today and counts today.
     patch = { done: true, due_date: state.today, moved_from: task.due_date };
   } else if (!checked && task.moved_from && task.moved_from > task.due_date) {
@@ -2206,7 +2233,7 @@ async function setDone(task, checked) {
   }
   motion.mark(`task-${task.id}`, checked ? 'just-done' : 'just-undone');
   replaceTask(await state.store.updateTask(task.id, patch));
-  if (patch.moved_from) toast('Finished early. It counts for today.');
+  if (patch.moved_from && patch.moved_from > state.today) toast('Finished early. It counts for today.');
   const today = sections().today;
   if (checked && today.length > 1 && today.every((x) => x.done)) {
     motion.mark('progress-today', 'celebrate');
@@ -2232,13 +2259,14 @@ const actions = {
     const task = state.tasks.find((t) => t.id === el.dataset.id);
     if (!task) return;
     if (priority.isPriority(task.id)) {
-      priority.clear();
-      toast('No priority task now.');
+      priority.remove(task.id);
+      toast(`“${task.title}” is no longer a priority.`);
+    } else if (!priority.add(task)) {
+      return toast(`You can have ${priority.MAX} priority tasks. Finish or unflag one first.`, true);
     } else {
-      const had = priority.current();
-      priority.set(task);
       if (notificationsAvailable()) ensureNotifications().catch(() => {});
-      toast(had ? `Priority is now “${task.title}”.` : `Priority: “${task.title}”. It stays until it's done.`);
+      const n = priority.list().length;
+      toast(`Priority ${n} of ${priority.MAX}: “${priority.keyword(task.title)}”. It stays in Today until it's done.`);
     }
     render();
   },
@@ -2262,7 +2290,7 @@ const actions = {
       if (erase) await state.store.deleteTask(task.id);
       const gone = erase ? null : await state.store.updateTask(task.id, { dropped: true });
       timer.forget(task.id);
-      if (priority.isPriority(task.id)) priority.clear();
+      if (priority.isPriority(task.id)) priority.remove(task.id);
       await motion.leave(el.closest('[data-key]'));
       if (gone) replaceTask(gone);
       else state.tasks = state.tasks.filter((t) => t.id !== task.id);
@@ -3244,10 +3272,11 @@ async function timerButtonsPressed() {
   await timer.syncFromNative();
   const { action, taskId } = await timer.readNotificationButtons();
   if (action === 'done' && taskId && state.user) await finishTimedTask(taskId);
-  const pinnedDone = await priority.donePressed();
-  const pinnedTask = pinnedDone && state.user && state.tasks.find((t) => t.id === pinnedDone);
-  if (pinnedTask && !pinnedTask.done) {
-    await run(() => setDone(pinnedTask, true));
+  for (const id of await priority.donePressed()) {
+    const pinnedTask = state.user && state.tasks.find((t) => t.id === id);
+    if (!pinnedTask || pinnedTask.done) continue;
+    if (pinnedTask.due_date < state.today) await carryPriority(); // finishing needs it in today
+    await run(() => setDone(state.tasks.find((t) => t.id === id), true));
     toast(`Done: ${pinnedTask.title}`);
   }
   island.draw();

@@ -2,6 +2,11 @@
 // Add an entry for each release that brings something people should know about.
 // Each item: [emoji, title, one line].
 export const NEWS = {
+  '1.35.0': [
+    ['🚩', 'Up to 3 priority tasks', 'Flag up to three tasks. They sit at the top of Today in the order you flagged them.'],
+    ['📌', 'Priority never slips into Past', 'An unfinished priority task comes along to the next day instead of losing points.'],
+    ['🏝️', 'One-word island', 'The island and lock screen show one word from the task: “Go bazar and buy fruits” → Fruits.'],
+  ],
   '1.34.0': [
     ['📝', 'Notes', 'A new Notes tab. Numbered lists, bullets, checklists and headings, and a Clean up button that tidies everything.'],
     ['⏰', 'Smart reminders', 'Write “call Sara tomorrow at 5pm” and tap to be reminded. Only priority notes remind you; you choose which.'],
