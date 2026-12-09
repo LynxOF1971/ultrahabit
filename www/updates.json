@@ -1,18 +1,18 @@
 {
   "web": {
-    "version": "1.33.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.33.0/web.zip",
-    "checksum": "18fafd0ae3d0ae697c898289701ba4a897ff4f9b8100163924771c39ddfa251f",
-    "minNative": 33,
-    "notes": "Only five widgets now: Tasks, Pomodoro, Gym, Roadmap and Namaz, with normal corners. New minimal Tasks widget: a big count of what's left, a progress ring and your next tasks; turns orange after 8 pm while tasks are open. Real previews in the widget picker. The app starts on the Pearl theme after this update.",
-    "date": "2026-12-07T09:41:01.957Z"
+    "version": "1.34.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.34.0/web.zip",
+    "checksum": "6f47349e46abf016b8a0593294ec0fd13c1b8811a6b36a1d96379907b1e6af89",
+    "minNative": 34,
+    "notes": "Notes: numbered lists, bullets, checklists and Clean up. Smart reminders for priority notes (write 'tomorrow at 5pm' and tap). Notes widget. Update news after every update.",
+    "date": "2026-12-09T06:21:31.164Z"
   },
   "apk": {
-    "versionCode": 33,
-    "version": "1.33.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.33.0/UltraHabit.apk",
-    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.33.0/UltraHabit-1.33.0.apk",
-    "notes": "Only five widgets now: Tasks, Pomodoro, Gym, Roadmap and Namaz, with normal corners. New minimal Tasks widget: a big count of what's left, a progress ring and your next tasks; turns orange after 8 pm while tasks are open. Real previews in the widget picker. The app starts on the Pearl theme after this update.",
-    "date": "2026-12-07T09:41:01.957Z"
+    "versionCode": 34,
+    "version": "1.34.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.34.0/UltraHabit.apk",
+    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.34.0/UltraHabit-1.34.0.apk",
+    "notes": "Notes: numbered lists, bullets, checklists and Clean up. Smart reminders for priority notes (write 'tomorrow at 5pm' and tap). Notes widget. Update news after every update.",
+    "date": "2026-12-09T06:21:31.164Z"
   }
 }
