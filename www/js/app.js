@@ -1722,6 +1722,96 @@ function renderProfile() {
 // ───────────────────────── settings ─────────────────────────
 
 // Fills the Reels counter panel in Settings (needs the phone's answer, so it comes after drawing).
+// Settings → Unlock everything: each thing Android blocks, with a ✓ or a Fix button.
+async function fillUnlock() {
+  const box = document.getElementById('unlock-list');
+  if (!box) return;
+  const ph = await reels.phone();
+  if (!ph) return void document.getElementById('unlock-panel')?.remove();
+  if (ph.reels) reels.wanted(true);
+  const items = [
+    ['notifications', 'Notifications', 'Reminders, prayer alerts, timers', ph.notifications],
+    ['exactAlarms', 'Alarms on time', 'Reminders at the exact minute', ph.exactAlarms],
+    ['battery', 'Run in the background', 'So the phone doesn\'t stop reminders and widgets', ph.battery],
+    ['overlay', 'Display over other apps', 'The timer island while you use other apps', ph.overlay],
+    ['reels', 'Reels counter', 'Counts reels and warns you', ph.reels],
+  ];
+  const left = items.filter((x) => !x[3]).length;
+  const count = document.getElementById('unlock-count');
+  if (count) count.textContent = left ? `${left} to fix` : 'All on ✓';
+  box.innerHTML = items
+    .map(
+      ([id, title, note, ok]) => `<li class="${ok ? 'ok' : ''}">
+        <span class="ul-dot">${ok ? icon.check : ''}</span>
+        <span class="grow"><b>${esc(title)}</b><small>${esc(note)}</small></span>
+        ${ok ? '<span class="ul-on">On</span>' : `<button class="ta-btn on" data-act="unlock" data-what="${id}">${id === 'reels' ? 'Turn on' : 'Fix'}</button>`}
+      </li>`
+    )
+    .join('');
+}
+
+// The reels counter: on by itself if the app may, otherwise Android's own unlock, step by step.
+async function reelsUnlockSheet() {
+  if (await reels.turnOn()) {
+    toast('Reels counter is on ✓');
+    return fillUnlock(), fillReels();
+  }
+  const ph = (await reels.phone()) || {};
+  document.getElementById('reels-sheet')?.remove();
+  const sheet = document.createElement('div');
+  sheet.id = 'reels-sheet';
+  sheet.className = 'sheet-backdrop';
+  const blocked = ph.restricted !== false && ph.android >= 33;
+  sheet.innerHTML = `
+    <div class="sheet glass reels-guide" role="dialog" aria-modal="true" aria-labelledby="rg-title">
+      <p class="caps">Reels counter</p>
+      <h2 id="rg-title">Turn it on in 3 steps</h2>
+      <ol class="rg-steps">
+        ${
+          blocked
+            ? `<li><b>Try once.</b> Tap <i>Open accessibility</i>, then <i>Installed apps</i> (or <i>Downloaded apps</i>) → <i>UltraHabit reels counter</i>. Android says it's a <i>Restricted setting</i>: tap OK.
+                 <button class="ta-btn" data-rg="a11y">Open accessibility</button></li>
+               <li><b>Unlock.</b> Tap <i>Open App info</i>, then the <b>⋮</b> menu at the top right → <i>Allow restricted settings</i>, and confirm with your PIN or fingerprint.
+                 <button class="ta-btn" data-rg="info">Open App info</button></li>
+               <li><b>Turn on.</b> Back in accessibility, open <i>UltraHabit reels counter</i> again and switch it on.
+                 <button class="ta-btn" data-rg="a11y">Open accessibility</button></li>`
+            : `<li><b>Open accessibility</b>, then <i>Installed apps</i> (or <i>Downloaded apps</i>).<button class="ta-btn" data-rg="a11y">Open accessibility</button></li>
+               <li>Pick <i>UltraHabit reels counter</i>.</li>
+               <li>Switch it on and tap <i>Allow</i>.</li>`
+        }
+      </ol>
+      <p class="settings-note">It only sees scrolling in Instagram, YouTube, Facebook and TikTok. Only the count is kept, on this phone.</p>
+      <details class="rg-adb">
+        <summary>Have a computer? Make it one tap</summary>
+        <p class="settings-note">With USB debugging on, run this once. UltraHabit can then switch the counter on by itself, and back on if the phone turns it off.</p>
+        <p class="settings-note">On Oppo, OnePlus and Realme, first open Developer options and turn on <i>Disable permission monitoring</i>. On Xiaomi: <i>USB debugging (Security settings)</i>.</p>
+        <code>${esc(reels.ADB)}</code>
+        <button class="ta-btn" data-rg="copy">Copy</button>
+      </details>
+      <div class="sheet-actions"><button class="btn primary block" data-rg="close">Done</button></div>
+    </div>`;
+  document.body.appendChild(sheet);
+  const close = () => {
+    sheet.classList.add('closing');
+    setTimeout(() => sheet.remove(), 280);
+  };
+  sheet.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-rg]');
+    if (e.target === sheet || b?.dataset.rg === 'close') return close();
+    if (!b) return;
+    if (b.dataset.rg === 'a11y') reels.openSettings();
+    if (b.dataset.rg === 'info') reels.openAppInfo();
+    if (b.dataset.rg === 'copy') {
+      try {
+        await navigator.clipboard.writeText(reels.ADB);
+        toast('Copied');
+      } catch {
+        toast("Couldn't copy. Select the text instead.", true);
+      }
+    }
+  });
+}
+
 async function fillReels() {
   const box = document.getElementById('reels-body');
   if (!box || !reels.available()) return;
@@ -1783,6 +1873,12 @@ function renderSettings() {
         ? '<div id="perm-note"></div>'
         : `<p class="notice">Notifications work in the UltraHabit Android app. On this website they're off.</p>`
     }
+
+    ${reels.available() ? `<section class="panel glass settings unlock" id="unlock-panel">
+      <div class="panel-head"><h2>Unlock everything</h2><span id="unlock-count"></span></div>
+      <p class="settings-note">Android keeps some things off until you allow them. Fix each one here.</p>
+      <ul class="unlock-list" id="unlock-list"><li class="muted">Checking…</li></ul>
+    </section>` : ''}
 
     <section class="panel glass settings">
       <div class="panel-head"><h2>Theme colour</h2><span>${esc(currentTheme().name)}</span></div>
@@ -1859,6 +1955,7 @@ function renderSettings() {
   `;
 
   setTimeout(fillReels, 0);
+  setTimeout(fillUnlock, 0);
   if (onPhone) {
     Promise.all([timer.health(), timer.cameraSpot()]).then(([h, cam]) => {
       const box = document.getElementById('timer-check');
@@ -2510,9 +2607,12 @@ const actions = {
     notes.update(state.noteId, { remindAt: null, repeat: 'none' });
     render();
   },
-  'reels-enable': () => {
-    toast('Find “UltraHabit reels counter” and switch it on.');
-    reels.openSettings();
+  'reels-enable': () => reelsUnlockSheet(),
+  unlock: (el) => {
+    const what = el.dataset.what;
+    if (what === 'reels') return reelsUnlockSheet();
+    if (what === 'battery') toast('Tap Allow on the next screen.');
+    reels.fix(what);
   },
   'reels-appinfo': () => reels.openAppInfo(),
   'reels-limit': async (el) => {
@@ -2931,6 +3031,16 @@ async function refresh() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refresh().then(timerButtonsPressed);
+  if (document.visibilityState === 'visible' && route() === 'settings') {
+    fillUnlock();
+    fillReels();
+    reels.phone().then((ph) => {
+      if (ph?.reels && document.getElementById('reels-sheet')) {
+        document.getElementById('reels-sheet').remove();
+        toast('Reels counter is on ✓');
+      }
+    });
+  }
 });
 setInterval(() => {
   if (D.today() !== state.today) refresh();
@@ -3671,6 +3781,8 @@ async function start() {
   }
   startUpdates();
   setTimeout(whatsNewWhenFree, 1600);
+  // The phone turned the reels counter off (some do after updates or cleaning): back on, if allowed.
+  if (reels.wanted()) reels.phone().then((ph) => ph && !ph.reels && ph.canWriteSecure && reels.turnOn());
   followWidgetTap();
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && followWidgetTap());
   timer.resumeOnLaunch().then(timerButtonsPressed);

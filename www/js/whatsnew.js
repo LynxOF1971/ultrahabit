@@ -2,6 +2,10 @@
 // Add an entry for each release that brings something people should know about.
 // Each item: [emoji, title, one line].
 export const NEWS = {
+  '1.36.0': [
+    ['🔓', 'Unlock everything', 'Settings shows what Android keeps off: notifications, alarms, background, island and reels counter. Fix each with one tap.'],
+    ['🎬', 'Reels counter, step by step', 'A guide through Android\'s "Allow restricted settings". With a computer, one command makes it a single tap.'],
+  ],
   '1.35.2': [
     ['✨', 'Quieter Today', 'A slim header and a clean list. Tap a task for its description, timer, priority and delete.'],
   ],

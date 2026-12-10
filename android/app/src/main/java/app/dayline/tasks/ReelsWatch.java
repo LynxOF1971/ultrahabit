@@ -49,6 +49,23 @@ public class ReelsWatch extends AccessibilityService {
     }
 
     // Whether the user switched the service on in Android's accessibility settings.
+    // Turns this service on in Android's settings directly. Only works when the app was given
+    // WRITE_SECURE_SETTINGS once from a computer (adb pm grant); otherwise false.
+    static boolean enableSelf(Context c) {
+        if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        if (enabled(c)) return true;
+        try {
+            String me = new ComponentName(c, ReelsWatch.class).flattenToString();
+            String list = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            String next = list == null || list.isEmpty() || "null".equals(list) ? me : list + ":" + me;
+            Settings.Secure.putString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, next);
+            Settings.Secure.putInt(c.getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+            return enabled(c);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     static boolean enabled(Context c) {
         String list = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         if (list == null) return false;

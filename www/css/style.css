@@ -1813,3 +1813,22 @@ button.rm-label:active { background: rgba(255, 255, 255, 0.06); }
 .ta-btn.on { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.4); color: var(--green); }
 .ta-btn.danger { color: #f87171; padding: 0 10px; }
 .list-min .task-more { padding: 0 16px 14px 50px; }
+
+/* ───────── 1.36 · Unlock everything ───────── */
+.unlock-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 2px; }
+.unlock-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.unlock-list li + li { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.unlock-list .grow { display: grid; gap: 2px; min-width: 0; }
+.unlock-list small { color: var(--muted); font-size: 12px; }
+.ul-dot { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.25); display: grid; place-items: center; }
+.unlock-list li.ok .ul-dot { background: var(--green); border-color: var(--green); color: #0b0b0b; }
+.ul-dot svg { width: 13px; height: 13px; }
+.ul-on { font-size: 13px; color: var(--muted); }
+.reels-guide h2 { margin: 4px 0 12px; }
+.rg-steps { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 14px; line-height: 1.45; }
+.rg-steps .ta-btn { margin-top: 8px; display: flex; width: max-content; }
+.rg-adb { margin-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 12px; }
+.rg-adb summary { cursor: pointer; font-weight: 600; }
+.rg-adb code { display: block; margin: 8px 0; padding: 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); font-size: 11.5px; word-break: break-all; user-select: all; }
+.reels-guide { text-align: left; max-height: calc(100dvh - 32px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; font-size: 14px; }
+.reels-guide .rg-steps i { font-style: normal; font-weight: 600; }
