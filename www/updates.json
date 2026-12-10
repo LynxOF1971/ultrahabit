@@ -1,18 +1,18 @@
 {
   "web": {
-    "version": "1.35.1",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.35.1/web.zip",
-    "checksum": "b147280572d9d9035dddb0b443fa6139f334cc8d3da249cf3af88db276ff4fa9",
-    "minNative": 35,
-    "notes": "Task descriptions: tap a task to see its description; Edit to rename it or write one.",
-    "date": "2026-12-09T21:14:16.665Z"
+    "version": "1.36.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.36.0/web.zip",
+    "checksum": "ad12592976a49e2f5396264129f55f113937d18258c8c9504ec305d9dfdda1cd",
+    "minNative": 36,
+    "notes": "Quieter Tasks screen. Settings → Unlock everything: fix what Android blocks, guided reels-counter unlock. Reels break: after your limit, reels close for 5 minutes. Timer countdown in the island.",
+    "date": "2026-12-10T19:34:58.827Z"
   },
   "apk": {
-    "versionCode": 35,
-    "version": "1.35.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.35.0/UltraHabit.apk",
-    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.35.0/UltraHabit-1.35.0.apk",
-    "notes": "Up to 3 priority tasks. Priority tasks never slip into Past. The island shows one word from the task (go bazar and buy fruits → Fruits).",
-    "date": "2026-12-09T21:09:52.452Z"
+    "versionCode": 36,
+    "version": "1.36.0",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.36.0/UltraHabit.apk",
+    "download": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.36.0/UltraHabit-1.36.0.apk",
+    "notes": "Quieter Tasks screen. Settings → Unlock everything: fix what Android blocks, guided reels-counter unlock. Reels break: after your limit, reels close for 5 minutes. Timer countdown in the island.",
+    "date": "2026-12-10T19:34:58.827Z"
   }
 }
