@@ -2,6 +2,9 @@
 // Add an entry for each release that brings something people should know about.
 // Each item: [emoji, title, one line].
 export const NEWS = {
+  '1.35.2': [
+    ['✨', 'Quieter Today', 'A slim header and a clean list. Tap a task for its description, timer, priority and delete.'],
+  ],
   '1.35.1': [
     ['📝', 'Task descriptions', 'Tap a task to see its description. Tap Edit to write one or rename the task.'],
   ],

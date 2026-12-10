@@ -1,6 +1,6 @@
 // Caches the app's own files so it opens fast and works offline.
 // Bump VERSION whenever you change any file, so phones pick up the update.
-const VERSION = 'dayline-v39';
+const VERSION = 'dayline-v40';
 const FILES = [
   './',
   './index.html',

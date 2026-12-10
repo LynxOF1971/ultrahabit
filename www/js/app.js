@@ -298,48 +298,28 @@ function greeting() {
   return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 22 ? 'Good evening' : 'Good night';
 }
 
-// Big gradient card at the top of Today: where you stand and what to do next.
-function heroCard(s, me) {
-  // Deleted tasks still count for the day (see the delete action), so count them here too.
+// Top of Today, kept quiet: the date, what's left, points and one thin bar.
+function todayHead(s, me, day) {
   const counted = state.tasks.filter((x) => x.due_date === state.today);
   const total = counted.length;
   const done = counted.filter((x) => x.done).length;
-  const need = Math.max(0, Math.ceil(total * RULES.fullListRatio) - done);
   const left = s.today.filter((x) => !x.done).length;
-  const deleted = total - done - left; // unfinished and deleted
-  let badge, title, sub, button;
-  if (!total) {
-    badge = 'Plan your day';
-    title = 'A fresh list';
-    sub = 'Write down what you want to finish today. Bigger lists earn more points.';
-    button = `<button class="hero-btn" data-act="focus-add">${icon.plus}Add a task</button>`;
-  } else if (done === total) {
-    badge = 'All done';
-    title = 'You cleared today';
-    sub = `${signed(me.todayPoints)} points today. Plan tomorrow while you're on a roll.`;
-    button = `<a class="hero-btn" href="#future">${icon.calendar}Plan ahead</a>`;
-  } else {
-    badge = "Today's goal";
-    title = `${done} of ${total} done`;
-    sub = !need
-      ? 'Bonus unlocked. Every extra task counts.'
-      : need > left
-        ? `${deleted} deleted task${deleted === 1 ? ' still counts' : 's still count'} today. Add and finish more for ×${RULES.fullListMultiplier} points.`
-        : `Finish ${need} more for ×${RULES.fullListMultiplier} points today.`;
-    button = `<button class="hero-btn" data-act="focus-add">${icon.plus}Add a task</button>`;
-  }
+  const need = Math.max(0, Math.ceil(total * RULES.fullListRatio) - done);
   const pct = total ? Math.round((done / total) * 100) : 0;
-  return `<section class="hero" data-key="hero">
-    <div class="hero-top">
-      <span class="hero-badge">${icon.bolt}${esc(badge)}</span>
-      <span class="hero-pts ${me.todayPoints < 0 ? 'neg' : ''}">${signed(me.todayPoints)} pts</span>
+  const title = !total ? 'Fresh day' : !left ? 'All done' : `${left} left`;
+  const sub = !total
+    ? 'Write down what you want to finish today.'
+    : !left
+      ? `${done} of ${total} done. Plan tomorrow while you're on a roll.`
+      : `${done} of ${total} done${need && need <= left ? ` · ${need} more for ×${RULES.fullListMultiplier}` : !need ? ' · bonus unlocked' : ''}`;
+  return `<section class="today-head">
+    <p class="caps">${esc(D.weekday(day))}, ${esc(D.longDate(day))}</p>
+    <div class="th-row">
+      <h2 class="th-count">${esc(title)}</h2>
+      <span class="th-pts ${me.todayPoints < 0 ? 'neg' : ''}">${signed(me.todayPoints)} pts</span>
     </div>
-    <h2 class="hero-title">${esc(title)}</h2>
-    <p class="hero-sub">${esc(sub)}</p>
-    <div class="hero-row">
-      ${button}
-      <div class="bar hero-bar" role="progressbar" aria-label="Today's progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="bar-fill" data-bar="today" style="width:${pct}%"></div></div>
-    </div>
+    <div class="th-bar" role="progressbar" aria-label="Today's progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="bar-fill" data-bar="today" style="width:${pct}%"></div></div>
+    <p class="th-sub">${esc(sub)}</p>
   </section>`;
 }
 
@@ -478,10 +458,6 @@ function renderNav(r) {
   </div>`);
 }
 
-// Flag button: make this the priority task, or stop.
-const priorityBtn = (t, pinned) =>
-  `<button class="btn-ghost-icon prio-btn ${pinned ? 'on' : ''}" data-act="priority" data-id="${esc(t.id)}" aria-pressed="${pinned}" aria-label="${pinned ? 'Stop priority for' : 'Make priority'}: ${esc(t.title)}" title="Priority">${icon.flag}</button>`;
-
 // Rename a task and write its description.
 function taskEditSheet(id) {
   const t = state.tasks.find((x) => x.id === id);
@@ -534,49 +510,44 @@ function taskEditSheet(id) {
 }
 
 // Under an opened task: its description, and Edit (name and description).
-function taskMore(t, info) {
+function taskMore(t, info, origin = '') {
+  const pinned = !t.done && priority.isPriority(t.id);
+  const canTime = !t.done && t.due_date === state.today && timer.current()?.taskId !== t.id;
   return `<div class="task-more">
-    ${info ? `<p class="task-desc">${esc(info)}</p>` : `<p class="task-desc empty">No description yet.</p>`}
-    <button type="button" class="chip-btn" data-act="task-edit" data-id="${esc(t.id)}">${icon.pen}${info ? 'Edit' : 'Add description'}</button>
+    ${info ? `<p class="task-desc">${esc(info)}</p>` : ''}
+    ${origin ? `<p class="task-origin">${esc(origin)}</p>` : ''}
+    <div class="task-actions">
+      <button type="button" class="ta-btn" data-act="task-edit" data-id="${esc(t.id)}">${icon.pen}${info ? 'Edit' : 'Describe'}</button>
+      ${canTime ? `<button type="button" class="ta-btn" data-act="timer-open" data-id="${esc(t.id)}">${icon.timer}Timer</button>` : ''}
+      ${t.done ? '' : `<button type="button" class="ta-btn ${pinned ? 'on' : ''}" data-act="priority" data-id="${esc(t.id)}" aria-pressed="${pinned}">${icon.flag}${pinned ? 'Unflag' : 'Priority'}</button>`}
+      <button type="button" class="ta-btn danger" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}">${icon.trash}</button>
+    </div>
   </div>`;
 }
 
 function taskItem(t) {
-  let badge = '';
-  if (t.moved_from && t.moved_from > t.due_date) {
-    badge = `<span class="badge teal">Finished early · was due ${esc(D.shortDate(t.moved_from))}</span>`;
-  } else if (t.moved_from) {
-    badge = `<span class="badge amber">Brought back from Past · ${esc(D.shortDate(t.moved_from))}</span>`;
-  } else if (createdDay(t) < t.due_date) {
-    badge = `<span class="badge teal">From Future · set on ${esc(D.shortDate(createdDay(t)))}</span>`;
-  }
+  // Where it came from: shown only when the task is opened.
+  let origin = '';
+  if (t.moved_from && t.moved_from > t.due_date) origin = `Finished early · was due ${D.shortDate(t.moved_from)}`;
+  else if (t.moved_from) origin = `${priority.isPriority(t.id) ? 'Kept' : 'Brought back'} from ${D.shortDate(t.moved_from)}`;
+  else if (createdDay(t) < t.due_date) origin = `From Future · set on ${D.shortDate(createdDay(t))}`;
   const timed = timer.current()?.taskId === t.id;
   const pinned = !t.done && priority.isPriority(t.id);
-  if (pinned) {
-    const n = priority.list().length;
-    const since = t.moved_from && t.moved_from < state.today ? t.moved_from : t.due_date < state.today ? t.due_date : null;
-    badge = `<span class="badge prio">${icon.flag}${n > 1 ? `Priority ${priority.rank(t.id) + 1}` : 'Priority'} · ${esc(priority.keyword(t.title))}</span>${
-      since ? `<span class="badge amber">Kept from ${esc(D.shortDate(since))}</span>` : ''
-    }`;
-  }
-  const flagBtn = t.done ? '' : priorityBtn(t, pinned);
-  const timerBtn =
-    t.done || t.due_date !== state.today
-      ? ''
-      : timed
-        ? `<button class="timer-chip ${timer.isPaused() ? 'paused' : timer.isUrgent() ? 'urgent' : ''}" data-act="timer-island" data-timer-chip aria-label="Timer for ${esc(t.title)}">${icon.timer}<span>${timer.format(timer.remaining())}</span></button>`
-        : `<button class="btn-ghost-icon timer-btn" data-act="timer-open" data-id="${esc(t.id)}" aria-label="Set a timer for ${esc(t.title)}" title="Focus timer">${icon.timer}</button>`;
   const open = state.openTask === t.id;
   const info = taskinfo.detailsOf(t);
+  const prio = pinned
+    ? `<span class="task-prio">${icon.flag}${priority.list().length > 1 ? `${priority.rank(t.id) + 1} · ` : ''}${esc(priority.keyword(t.title))}</span>`
+    : '';
+  const timerChip = timed
+    ? `<button class="timer-chip ${timer.isPaused() ? 'paused' : timer.isUrgent() ? 'urgent' : ''}" data-act="timer-island" data-timer-chip aria-label="Timer for ${esc(t.title)}">${icon.timer}<span>${timer.format(timer.remaining())}</span></button>`
+    : '';
   return `<li class="task ${t.done ? 'is-done' : ''} ${timed ? 'is-timed' : ''} ${pinned ? 'is-priority' : ''} ${open ? 'is-open' : ''}" data-key="task-${esc(t.id)}">
     <div class="task-main">
       <label class="task-check"><input type="checkbox" data-act="toggle" data-id="${esc(t.id)}" ${t.done ? 'checked' : ''} aria-label="Done: ${esc(t.title)}"></label>
-      <button type="button" class="task-text" data-act="task-open" data-id="${esc(t.id)}" aria-expanded="${open}"><span class="task-title"><span class="strike">${esc(t.title)}</span>${info ? `<span class="has-info" title="Has a description">${icon.lines}</span>` : ''}</span>${badge}</button>
+      <button type="button" class="task-text" data-act="task-open" data-id="${esc(t.id)}" aria-expanded="${open}"><span class="task-title"><span class="strike">${esc(t.title)}</span>${info ? `<span class="has-info" title="Has a description">${icon.lines}</span>` : ''}</span>${prio}</button>
     </div>
-    ${timerBtn}
-    ${flagBtn}
-    <button class="btn-ghost-icon" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}" title="Delete">${icon.trash}</button>
-    ${open ? taskMore(t, info) : ''}
+    ${timerChip}
+    ${open ? taskMore(t, info, origin) : ''}
   </li>`;
 }
 
@@ -590,19 +561,15 @@ function renderToday() {
   $view.innerHTML = `
     ${topbar('Tasks')}
     ${tabs('today', s)}
-    <section class="greet">
-      <h2 class="hello">${greeting()}</h2>
-      <p class="caps">${esc(D.weekday(t))}, ${esc(D.longDate(t))}</p>
-    </section>
-    <div data-key="progress-today">${heroCard(s, me)}</div>
-    <form class="add-row" data-form="add-today" autocomplete="off">
+    <div data-key="progress-today">${todayHead(s, me, t)}</div>
+    <form class="add-row add-min" data-form="add-today" autocomplete="off">
       <label for="newtask" class="sr-only">New task for today</label>
       <input id="newtask" name="title" class="input" placeholder="Add a task for today" maxlength="200" required>
       <button class="btn-icon primary" aria-label="Add task">${icon.plus}</button>
     </form>
     ${
       s.today.length
-        ? `<ul class="list">${s.today.map(taskItem).join('')}</ul>`
+        ? `<ul class="list list-min">${s.today.map(taskItem).join('')}</ul>`
         : `<p class="empty">A fresh day. Add what you want to get done, or plan ahead in Future.</p>`
     }
     <p class="hint">${icon.clock} Anything unchecked moves to Past at midnight.</p>
@@ -676,9 +643,9 @@ function renderFuture() {
             .map(
               (t) => `<li class="day-item ${state.openTask === t.id ? 'is-open' : ''}" data-key="task-${esc(t.id)}"><div class="task-main">
                 <label class="task-check"><input type="checkbox" data-act="toggle" data-id="${esc(t.id)}" aria-label="Finish ${esc(t.title)} early"></label>
-                <button type="button" class="task-text" data-act="task-open" data-id="${esc(t.id)}" aria-expanded="${state.openTask === t.id}"><span class="task-title">${esc(t.title)}${taskinfo.detailsOf(t) ? `<span class="has-info">${icon.lines}</span>` : ''}</span></button></div>
-              ${priorityBtn(t, priority.isPriority(t.id))}
-              <button class="btn-ghost-icon" data-act="delete" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.title)}">${icon.trash}</button>
+                <button type="button" class="task-text" data-act="task-open" data-id="${esc(t.id)}" aria-expanded="${state.openTask === t.id}"><span class="task-title">${esc(t.title)}${taskinfo.detailsOf(t) ? `<span class="has-info">${icon.lines}</span>` : ''}</span>${
+                  priority.isPriority(t.id) ? `<span class="task-prio">${icon.flag}${esc(priority.keyword(t.title))}</span>` : ''
+                }</button></div>
               ${state.openTask === t.id ? taskMore(t, taskinfo.detailsOf(t)) : ''}</li>`
             )
             .join('')}</ul>

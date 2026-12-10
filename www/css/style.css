@@ -1770,3 +1770,46 @@ button.rm-label:active { background: rgba(255, 255, 255, 0.06); }
 .task-more .chip-btn { display: inline-flex; align-items: center; gap: 6px; }
 .task.is-open, .day-item.is-open { border-color: rgba(var(--accent-rgb), 0.35); }
 .task-info-input { min-height: 120px; resize: vertical; line-height: 1.5; font: inherit; }
+
+/* ───────── 1.35.2 · Quieter Today ───────── */
+.today-head { padding: 6px var(--gutter) 0; margin-top: 14px; }
+.today-head .caps { margin: 0; }
+.th-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.th-count { margin: 0; font-family: var(--display); font-size: 40px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.05; }
+.th-pts { font-size: 14px; font-weight: 600; color: var(--green); white-space: nowrap; }
+.th-pts.neg { color: #f87171; }
+.th-bar { margin-top: 12px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.th-bar .bar-fill { height: 100%; border-radius: 4px; background: var(--green); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.6); transition: width 0.6s var(--spring, ease); }
+.th-sub { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.add-min { margin-top: 18px; }
+
+.list-min {
+  gap: 0; border-radius: 22px; overflow: hidden;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+.list-min .task {
+  border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: none; padding-right: 10px;
+}
+.list-min .task + .task { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.list-min .task::before { display: none; }
+.list-min .task.is-done { background: none; }
+.list-min .task.is-open { background: rgba(255, 255, 255, 0.035); }
+.list-min .task-main { padding: 14px 6px 14px 16px; }
+.list-min .task-text { gap: 3px; }
+.list-min .task-title { font-size: 15.5px; }
+.task-prio { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--green); }
+.task-prio svg { width: 12px; height: 12px; }
+.task.is-priority .task-main input { border-color: rgba(var(--accent-rgb), 0.8); }
+.task-origin { margin: 0; font-size: 12px; color: var(--muted); }
+.task-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ta-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05); color: var(--text);
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.ta-btn svg { width: 14px; height: 14px; }
+.ta-btn.on { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.4); color: var(--green); }
+.ta-btn.danger { color: #f87171; padding: 0 10px; }
+.list-min .task-more { padding: 0 16px 14px 50px; }
