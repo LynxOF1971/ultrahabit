@@ -1820,7 +1820,8 @@ async function fillReels() {
   if (!st) return;
   if (label) label.textContent = st.enabled && st.on ? 'On' : 'Off';
   box.innerHTML = st.enabled
-    ? `<div class="reels-count"><b>${st.count}</b><span>reels today · warning every ${st.limit}</span></div>
+    ? `<div class="reels-count"><b>${st.count}</b><span>reels today · ${st.leave ? `break every ${st.limit}` : `warning every ${st.limit}`}</span></div>
+       ${st.breakUntil ? `<p class="notice reels-break">⏳ Reels break until ${esc(new Date(st.breakUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}. Any reel you open now closes again.</p>` : ''}
        <label class="switch-row"><span class="grow"><b>Count reels</b><small>Pause it without turning the service off</small></span>
          <input type="checkbox" class="toggle-switch" data-act="reels-on" ${st.on ? 'checked' : ''}></label>
        <div class="reels-limit"><span class="grow">Warn me after</span>
@@ -1828,8 +1829,13 @@ async function fillReels() {
          <output>${st.limit}</output>
          <button class="btn-icon" data-act="reels-limit" data-d="5" aria-label="5 more" ${st.limit >= 100 ? 'disabled' : ''}>${icon.plus}</button>
          <span>reels</span></div>
-       <label class="switch-row"><span class="grow"><b>Also close the app</b><small>Go back to the home screen at the limit</small></span>
-         <input type="checkbox" class="toggle-switch" data-act="reels-leave" ${st.leave ? 'checked' : ''}></label>`
+       <label class="switch-row"><span class="grow"><b>Take a break at the limit</b><small>Closes the app, and any reel you open during the break closes again</small></span>
+         <input type="checkbox" class="toggle-switch" data-act="reels-leave" ${st.leave ? 'checked' : ''}></label>
+       ${st.leave ? `<div class="reels-limit"><span class="grow">Break for</span>
+         <button class="btn-icon" data-act="reels-break" data-d="-1" aria-label="1 minute less" ${st.breakMin <= 1 ? 'disabled' : ''}>${icon.minus}</button>
+         <output>${st.breakMin ?? 5}</output>
+         <button class="btn-icon" data-act="reels-break" data-d="1" aria-label="1 minute more" ${st.breakMin >= 60 ? 'disabled' : ''}>${icon.plus}</button>
+         <span>min</span></div>` : ''}`
     : `<ol class="reels-steps settings-note">
          <li>Tap <b>Turn on</b>, open <b>Installed apps</b> (or Downloaded apps), pick <b>UltraHabit reels counter</b> and switch it on.</li>
          <li>If Android says it's a restricted setting: tap <b>App info</b> below, open the ⋮ menu, choose <b>Allow restricted settings</b>, then try again.</li>
@@ -2615,6 +2621,14 @@ const actions = {
     reels.fix(what);
   },
   'reels-appinfo': () => reels.openAppInfo(),
+  'reels-break': async (el) => {
+    const st = await reels.status();
+    if (!st) return;
+    const now = st.breakMin ?? 5;
+    const d = Number(el.dataset.d) * (now >= 10 ? 5 : 1);
+    await reels.set({ breakMin: Math.max(1, Math.min(60, now + d)) });
+    fillReels();
+  },
   'reels-limit': async (el) => {
     const st = await reels.status();
     if (!st) return;

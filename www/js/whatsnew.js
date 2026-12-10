@@ -4,6 +4,8 @@
 export const NEWS = {
   '1.36.0': [
     ['🔓', 'Unlock everything', 'Settings shows what Android keeps off: notifications, alarms, background, island and reels counter. Fix each with one tap.'],
+    ['⏳', 'Reels break', 'After your limit (say 10 reels) the app closes for 5 minutes. Open a reel early and it closes again. Then you get 10 more.'],
+    ['⏱', 'Countdown in the island', 'A running timer now shows its countdown in the island, instead of your priority word.'],
     ['🎬', 'Reels counter, step by step', 'A guide through Android\'s "Allow restricted settings". With a computer, one command makes it a single tap.'],
   ],
   '1.35.2': [

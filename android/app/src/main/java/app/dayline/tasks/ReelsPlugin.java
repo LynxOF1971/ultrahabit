@@ -14,7 +14,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 // Used by www/js/reels.js (Settings → Reels counter).
 //   status() → { enabled, on, count, limit, leave }   enabled: switched on in Android's settings
-//   set({ on, limit, leave })
+//   set({ on, limit, leave, breakMin, endBreak })   leave: at the limit, close reels for breakMin minutes
 //   openSettings()  Android's accessibility settings, where the user turns the counter on
 //   openAppInfo()   UltraHabit's App info (Android 13+ needs "Allow restricted settings" there first)
 //   phone()  → what Android lets UltraHabit do: { notifications, exactAlarms, battery, overlay,
@@ -33,6 +33,8 @@ public class ReelsPlugin extends Plugin {
         r.put("count", ReelsWatch.count(c));
         r.put("limit", p.getInt("limit", 10));
         r.put("leave", p.getBoolean("leave", false));
+        r.put("breakMin", p.getInt("breakMin", 5));
+        r.put("breakUntil", ReelsWatch.breakUntil(c));
         call.resolve(r);
     }
 
@@ -42,6 +44,8 @@ public class ReelsPlugin extends Plugin {
         if (call.getData().has("on")) e.putBoolean("on", Boolean.TRUE.equals(call.getBoolean("on")));
         if (call.getData().has("limit")) e.putInt("limit", Math.max(1, Math.min(200, call.getInt("limit", 10))));
         if (call.getData().has("leave")) e.putBoolean("leave", Boolean.TRUE.equals(call.getBoolean("leave")));
+        if (call.getData().has("breakMin")) e.putInt("breakMin", Math.max(1, Math.min(60, call.getInt("breakMin", 5))));
+        if (call.getData().has("endBreak")) e.putLong("breakUntil", 0);
         e.apply();
         call.resolve();
     }

@@ -32,7 +32,13 @@ public class ReelsWatch extends AccessibilityService {
     private static final Pattern REEL_VIEW = Pattern.compile("(?i)(clips|reel|short)");
 
     private final Map<String, Integer> lastIndex = new HashMap<>();
-    private long lastCount = 0, lastEvent = 0;
+    private long lastCount = 0, lastEvent = 0, lastKick = 0;
+
+    // Reels break: after the limit, reels are closed for `breakMin` minutes (when "leave" is on).
+    static long breakUntil(Context c) {
+        long u = prefs(c).getLong("breakUntil", 0);
+        return u > System.currentTimeMillis() ? u : 0;
+    }
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -93,6 +99,16 @@ public class ReelsWatch extends AccessibilityService {
             if (r.height() < screenH * 0.6f) return;
 
             long now = System.currentTimeMillis();
+            long until = breakUntil(this);
+            if (until > 0) {
+                // On a break: any reel sends you home again, and doesn't count.
+                if (now - lastKick > 1500) {
+                    lastKick = now;
+                    performGlobalAction(GLOBAL_ACTION_HOME);
+                    breakNote(until, true);
+                }
+                return;
+            }
             String key = pkg + "/" + src.getViewIdResourceName();
             int index = e.getFromIndex();
             boolean counted = false;
@@ -142,8 +158,15 @@ public class ReelsWatch extends AccessibilityService {
         p.edit().putString("day", day).putInt("count", c).putInt("warned", warned).apply();
         if (c >= limit && c - warned >= limit) {
             p.edit().putInt("warned", c).apply();
-            warn(c, limit);
-            if (p.getBoolean("leave", false)) performGlobalAction(GLOBAL_ACTION_HOME);
+            if (p.getBoolean("leave", false)) {
+                long until = System.currentTimeMillis() + Math.max(1, p.getInt("breakMin", 5)) * 60_000L;
+                p.edit().putLong("breakUntil", until).apply();
+                performGlobalAction(GLOBAL_ACTION_HOME);
+                lastKick = System.currentTimeMillis();
+                breakNote(until, false);
+            } else {
+                warn(c, limit);
+            }
         }
     }
 
@@ -170,6 +193,40 @@ public class ReelsWatch extends AccessibilityService {
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(FocusTimer.openApp(this, "open", 30));
+        if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+        nm.notify(NOTE_ID, b.build());
+    }
+
+    // "Reels break · back at 3:42" (first time: why; later: you tried again).
+    private void breakNote(long until, boolean again) {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Reels warning", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("When you've watched your limit of reels");
+            nm.createNotificationChannel(ch);
+        }
+        SharedPreferences p = prefs(this);
+        int c = count(this), limit = Math.max(1, p.getInt("limit", 10));
+        String at = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new Date(until));
+        long mins = Math.max(1, (until - System.currentTimeMillis() + 59_999) / 60_000);
+        String title = again ? "Still on a reels break ⏳" : c + " reels watched · break time 📵";
+        String body = again
+            ? "Reels open again at " + at + " (" + mins + " min). Do something else until then."
+            : "Reels are closed for " + mins + " min, until " + at + ". Then you get " + limit + " more. Allah is always watching you.";
+        Notification.Builder b = (Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this))
+            .setSmallIcon(R.drawable.ic_stat_dayline)
+            .setColor(0xFFF97316)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(new Notification.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(again)
+            .setTimeoutAfter(Math.max(1000, until - System.currentTimeMillis()))
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(FocusTimer.openApp(this, "open", 30));
+        if (!again) b.setWhen(until).setShowWhen(true).setUsesChronometer(true);
+        if (!again && Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true);
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
         nm.notify(NOTE_ID, b.build());
     }
