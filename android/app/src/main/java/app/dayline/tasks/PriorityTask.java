@@ -72,6 +72,7 @@ public class PriorityTask extends BroadcastReceiver {
             nm.createNotificationChannel(ch);
         }
         int n = Math.min(items.length(), MAX);
+        boolean timing = FocusTimer.holdsIsland(c); // a running timer's countdown gets the island
         for (int i = 0; i < n; i++) {
             JSONObject it = items.optJSONObject(i);
             if (it == null) continue;
@@ -96,7 +97,7 @@ public class PriorityTask extends BroadcastReceiver {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
                 .addAction(new Notification.Action.Builder(null, "Mark done", openApp(c, "done:" + taskId, 23 + i * 10)).build());
             if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_LOW);
-            if (Build.VERSION.SDK_INT >= 36 && i == 0) {
+            if (Build.VERSION.SDK_INT >= 36 && i == 0 && !timing) {
                 // Live Update request, and the one word in the status-bar chip / island
                 // (Notification.EXTRA_REQUEST_PROMOTED_ONGOING / setShortCriticalText).
                 Bundle extra = new Bundle();
@@ -104,6 +105,7 @@ public class PriorityTask extends BroadcastReceiver {
                 extra.putString("android.shortCriticalText", label);
                 b.addExtras(extra);
             }
+            if (i == 0 && timing) nm.cancel(ID); // drop its island request for sure, not just on the next update
             nm.notify(ID + i, b.build());
         }
     }

@@ -135,6 +135,7 @@ public class FocusTimer extends BroadcastReceiver {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAt, finish);
         }
         PomodoroWidget.refresh(c);
+        PriorityTask.show(c); // repost without the island request, so the countdown shows there
     }
 
     // A paused timer: the notification stays with Resume, nothing counts down.
@@ -277,6 +278,7 @@ public class FocusTimer extends BroadcastReceiver {
         nm.cancel(ID_ALERT);
         prefs(c).edit().remove("taskId").remove("title").remove("endAt").remove("finished").remove("paused").remove("left").apply();
         PomodoroWidget.refresh(c);
+        PriorityTask.show(c);
     }
 
     // A button was pressed: remembered until the app opens and reads it.
@@ -328,6 +330,12 @@ public class FocusTimer extends BroadcastReceiver {
         }
     }
 
+    // A timer is counting (or paused): it owns the island, so the priority word steps aside.
+    static boolean holdsIsland(Context c) {
+        SharedPreferences p = prefs(c);
+        return p.getString("taskId", null) != null && !p.getBoolean("finished", false);
+    }
+
     static synchronized void finish(Context c) {
         SharedPreferences p = prefs(c);
         String title = p.getString("title", null);
@@ -365,6 +373,7 @@ public class FocusTimer extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
         nm.notify(ID_ALERT, b.build());
         PomodoroWidget.refresh(c);
+        PriorityTask.show(c); // the priority word gets the island back
     }
 
     // Called by MainActivity when a notification opened the app.
