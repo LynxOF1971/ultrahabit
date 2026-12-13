@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.36.0",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/v1.36.0/web.zip",
-    "checksum": "ad12592976a49e2f5396264129f55f113937d18258c8c9504ec305d9dfdda1cd",
+    "version": "1.36.1",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.1/web.zip",
+    "checksum": "4571bb18638f021b280cda03ee6cd8538b34e0800a6c39071ecbf457aacd157b",
     "minNative": 36,
-    "notes": "Quieter Tasks screen. Settings → Unlock everything: fix what Android blocks, guided reels-counter unlock. Reels break: after your limit, reels close for 5 minutes. Timer countdown in the island.",
-    "date": "2026-12-10T19:34:58.827Z"
+    "notes": "Flip clock for the Pomodoro: full screen flipping numbers, and the screen stays on.",
+    "date": "2026-12-13T15:50:04.730Z"
   },
   "apk": {
     "versionCode": 36,
