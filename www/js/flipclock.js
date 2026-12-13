@@ -1,6 +1,8 @@
-// Flip clock: the Pomodoro countdown full screen, as big flipping cards. The screen stays
-// on and the phone's bars hide (timer.keepAwake), so the phone can stand on the desk as a
-// clock. Tap to show the controls; they fade again after a few seconds. Back or ✕ closes it.
+// Flip clock: the Pomodoro countdown full screen, as two big flipping cards: minutes left,
+// then seconds in the last minute. The screen stays on and the phone's bars hide
+// (timer.keepAwake), so the phone can stand on the desk as a clock. Power saving: pure
+// black, dim grey digits, nothing else lit until you tap. Tap to show the controls; they
+// fade again after a few seconds. Back or ✕ closes it.
 // Its buttons use the app's own actions (data-act="pomo-pause" and so on, see app.js).
 import * as timer from './timer.js';
 import * as pomo from './pomodoro.js';
@@ -9,7 +11,7 @@ let el = null; // the overlay while open
 let tick = null;
 let hideTimer = null;
 let shiftTimer = null;
-let shown = ['', '', '', '']; // digits on the cards now
+let shown = ['', '']; // digits on the cards now
 let lastKey = '';
 
 export const isOpen = () => !!el;
@@ -32,17 +34,14 @@ export function open() {
       <button class="fc-x" data-act="flip-close" aria-label="Close flip clock">✕</button>
     </header>
     <div class="fc-stage" data-fc-stage>
-      <div class="fc-clock" role="timer">
-        <div class="fc-pair">${card(0)}${card(1)}</div>
-        <span class="fc-colon" aria-hidden="true"><i></i><i></i></span>
-        <div class="fc-pair">${card(2)}${card(3)}</div>
-      </div>
+      <div class="fc-clock" role="timer">${card(0)}${card(1)}</div>
+      <span class="fc-unit" data-fc-unit></span>
       <p class="fc-label" data-fc-label></p>
       <span class="fc-dots" data-fc-dots></span>
     </div>
     <footer class="fc-ctrls" data-fc-ctrls></footer>`;
   document.body.appendChild(el);
-  shown = ['', '', '', ''];
+  shown = ['', ''];
   lastKey = '';
   el.addEventListener('click', (e) => {
     if (!e.target.closest('button')) showControls();
@@ -56,6 +55,7 @@ export function open() {
     if (s) s.style.transform = `translate(${Math.round(Math.random() * 16 - 8)}px, ${Math.round(Math.random() * 16 - 8)}px)`;
   }, 60000);
   timer.keepAwake(true);
+  fullScreen(true);
   document.addEventListener('visibilitychange', onVisible);
   // Android's back button goes back in history: one entry for the clock, so back closes it.
   history.pushState({ flip: true }, '');
@@ -71,6 +71,7 @@ export function close(fromBack = false) {
   window.removeEventListener('popstate', onBack);
   document.removeEventListener('visibilitychange', onVisible);
   timer.keepAwake(false);
+  fullScreen(false);
   const gone = el;
   el = null;
   gone.classList.remove('in');
@@ -79,6 +80,16 @@ export function close(fromBack = false) {
 }
 
 const onBack = () => close(true);
+
+// In a browser (the website on a phone) the page itself can go full screen. Inside the app
+// the WebView refuses, so the Android side hides the bars instead (keepAwake).
+function fullScreen(on) {
+  if (window.Capacitor?.isNativePlatform?.()) return;
+  try {
+    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {});
+    else if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
+  } catch {}
+}
 // The browser lets go of its wake lock when the page hides; take it again on return.
 const onVisible = () => document.visibilityState === 'visible' && el && timer.keepAwake(true);
 
@@ -126,11 +137,13 @@ function draw(instant) {
   // The Pomodoro was ended (here, from the notification or the widget): nothing to show.
   if (!t || t.taskId !== pomo.ID) return close();
 
-  const ms = timer.remaining();
-  const s = Math.ceil(ms / 1000);
-  const m = Math.min(99, Math.floor(s / 60));
-  const digits = `${String(m).padStart(2, '0')}${String(s % 60).padStart(2, '0')}`.split('');
-  digits.forEach((d, i) => d !== shown[i] && flipTo(i, d, instant));
+  // Minutes left, rounded up (25 at the start); in the last minute the seconds count down.
+  const s = Math.ceil(timer.remaining() / 1000);
+  const lastMinute = s <= 60 && !t.finished;
+  const n = t.finished ? 0 : lastMinute ? s : Math.min(99, Math.ceil(s / 60));
+  String(n).padStart(2, '0').split('').forEach((d, i) => d !== shown[i] && flipTo(i, d, instant));
+  el.classList.toggle('secs', lastMinute);
+  el.querySelector('[data-fc-unit]').textContent = lastMinute ? 'seconds' : n === 1 ? 'minute' : 'minutes';
 
   el.querySelector('[data-fc-now]').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
