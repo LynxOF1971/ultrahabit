@@ -25,6 +25,7 @@ import * as taskinfo from './taskinfo.js';
 import { NEWS } from './whatsnew.js';
 import { WEB_VERSION } from './version.js';
 import * as reels from './reels.js';
+import * as flip from './flipclock.js';
 
 let $view = document.getElementById('view'); // screens draw into a draft copy, see render()
 const $nav = document.getElementById('nav');
@@ -777,6 +778,7 @@ function focusCard() {
                      <button class="btn secondary" data-act="pomo-next">${icon.skip}${onBreak ? 'Skip break' : 'Skip'}</button>`
               }
               <button class="btn secondary" data-act="pomo-end">${icon.close}End</button>
+              <button class="btn secondary" data-act="pomo-flip">${icon.timer}Flip clock</button>
             </div>
           </div>
           <p class="tool-foot">${onBreak ? 'Stand up, stretch, drink some water.' : 'Phone away. Pause, skip or stop from the notification, lock screen or widget too.'}</p>`
@@ -2500,6 +2502,9 @@ const actions = {
     toast(was === 'focus' ? 'Break time. Stand up, drink water.' : 'Back to focus.');
     render();
   },
+  // Full-screen flip clock, screen kept on (js/flipclock.js).
+  'pomo-flip': () => flip.open(),
+  'flip-close': () => flip.close(),
   'pomo-end': () => {
     pomo.end();
     toast('Focus session ended.');

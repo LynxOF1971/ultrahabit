@@ -2,6 +2,9 @@
 // Add an entry for each release that brings something people should know about.
 // Each item: [emoji, title, one line].
 export const NEWS = {
+  '1.36.1': [
+    ['🕰️', 'Flip clock', 'Start a Pomodoro and tap Flip clock: big flipping numbers, full screen, and the screen stays on. Tap for Pause and Skip.'],
+  ],
   '1.36.0': [
     ['🔓', 'Unlock everything', 'Settings shows what Android keeps off: notifications, alarms, background, island and reels counter. Fix each with one tap.'],
     ['⏳', 'Reels break', 'After your limit (say 10 reels) the app closes for 5 minutes. Open a reel early and it closes again. Then you get 10 more.'],

@@ -182,6 +182,26 @@ public class FocusTimerPlugin extends Plugin {
         call.resolve(r);
     }
 
+    // Flip clock (www/js/flipclock.js): keepAwake({ on: true }) keeps the screen on and
+    // hides the status and navigation bars (a swipe shows them for a moment); on: false undoes it.
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", true));
+        getActivity().runOnUiThread(() -> {
+            android.view.Window w = getActivity().getWindow();
+            androidx.core.view.WindowInsetsControllerCompat c = androidx.core.view.WindowCompat.getInsetsController(w, w.getDecorView());
+            if (on) {
+                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                c.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+            } else {
+                w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                c.show(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+            }
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void stop(PluginCall call) {
         FocusTimer.stop(getContext());

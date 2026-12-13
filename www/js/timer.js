@@ -42,6 +42,27 @@ function native() {
 }
 export const hasNotification = () => !!native();
 
+// Flip clock: keep the screen on and hide the phone's bars (Android, from APK 1.37.0).
+// Older APKs and browsers use the screen wake lock instead, where there is one.
+let wakeLock = null;
+export async function keepAwake(on) {
+  const p = native();
+  if (p) {
+    try {
+      return await p.keepAwake({ on });
+    } catch {} // an APK without keepAwake: fall through to the wake lock
+  }
+  try {
+    if (on && navigator.wakeLock && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => (wakeLock = null));
+    } else if (!on && wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch {}
+}
+
 // "Display over other apps" (Android): lets the island show outside UltraHabit.
 export async function overlayAllowed() {
   const p = native();
