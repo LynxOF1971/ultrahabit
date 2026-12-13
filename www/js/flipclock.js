@@ -81,17 +81,32 @@ export function close(fromBack = false) {
 
 const onBack = () => close(true);
 
-// In a browser (the website on a phone) the page itself can go full screen. Inside the app
-// the WebView refuses, so the Android side hides the bars instead (keepAwake).
+// Full screen: no status bar (time, notifications) and no navigation bar. Inside the app
+// Capacitor's own SystemBars plugin hides them (it's in every APK since Capacitor 8); a
+// swipe from the edge shows them, and they hide again when the controls fade. In a browser
+// (the website on a phone) the page itself goes full screen.
+function systemBars() {
+  const C = window.Capacitor;
+  if (!C?.isNativePlatform?.()) return null;
+  return (C.registerPlugin ? C.registerPlugin('SystemBars') : C.Plugins?.SystemBars) || null;
+}
 function fullScreen(on) {
-  if (window.Capacitor?.isNativePlatform?.()) return;
+  const bars = systemBars();
+  if (bars) {
+    (on ? bars.hide({}) : bars.show({}))?.catch?.(() => {});
+    return;
+  }
   try {
     if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {});
     else if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
   } catch {}
 }
 // The browser lets go of its wake lock when the page hides; take it again on return.
-const onVisible = () => document.visibilityState === 'visible' && el && timer.keepAwake(true);
+const onVisible = () => {
+  if (document.visibilityState !== 'visible' || !el) return;
+  timer.keepAwake(true);
+  fullScreen(true);
+};
 
 function showControls() {
   if (!el) return;
@@ -100,6 +115,7 @@ function showControls() {
   hideTimer = setTimeout(() => {
     // A finished phase keeps its button on screen.
     if (el && !timer.current()?.finished) el.classList.remove('show-ctrls');
+    if (el) fullScreen(true); // bars a swipe brought back go away again
   }, 4000);
 }
 

@@ -2,6 +2,9 @@
 // Add an entry for each release that brings something people should know about.
 // Each item: [emoji, title, one line].
 export const NEWS = {
+  '1.36.3': [
+    ['🕰️', 'Flip clock goes full screen', 'The status bar and navigation bar hide while the flip clock is open. Swipe from the edge to see them.'],
+  ],
   '1.36.2': [
     ['🕰️', 'Calmer flip clock', 'Just the minutes left, then seconds in the last minute. Black and dim to save battery; tap to light it up.'],
   ],
