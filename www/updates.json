@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.36.2",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.2/web.zip",
-    "checksum": "e2a3bf6f8fede02f4b076314d1d7a9afa22e6cbd2697129a8e4cbfa785191bf5",
+    "version": "1.36.3",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.3/web.zip",
+    "checksum": "ec6ca87bbf56351ecd142af546224569984a6880a4d21dbb057db0d2e9c11b0b",
     "minNative": 36,
-    "notes": "Flip clock shows just the minutes, seconds in the last minute, and goes black and dim to save battery.",
-    "date": "2026-12-13T15:54:40.033Z"
+    "notes": "Flip clock is now full screen: the status bar and navigation bar hide.",
+    "date": "2026-12-13T15:57:58.433Z"
   },
   "apk": {
     "versionCode": 36,
