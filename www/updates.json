@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.36.1",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.1/web.zip",
-    "checksum": "4571bb18638f021b280cda03ee6cd8538b34e0800a6c39071ecbf457aacd157b",
+    "version": "1.36.2",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.2/web.zip",
+    "checksum": "e2a3bf6f8fede02f4b076314d1d7a9afa22e6cbd2697129a8e4cbfa785191bf5",
     "minNative": 36,
-    "notes": "Flip clock for the Pomodoro: full screen flipping numbers, and the screen stays on.",
-    "date": "2026-12-13T15:50:04.730Z"
+    "notes": "Flip clock shows just the minutes, seconds in the last minute, and goes black and dim to save battery.",
+    "date": "2026-12-13T15:54:40.033Z"
   },
   "apk": {
     "versionCode": 36,
