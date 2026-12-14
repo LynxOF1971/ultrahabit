@@ -1922,8 +1922,8 @@ function renderSettings() {
     </label>`;
   const quoteSeg = [
     ['off', 'Off'],
-    ['once', 'Once a day'],
-    ['three', '3 times a day'],
+    ['once', '1× a day'],
+    ['three', '3× a day'],
   ]
     .map(
       ([id, label]) =>
@@ -3793,7 +3793,8 @@ const splashShownAt = Date.now();
   const box = document.getElementById('splash-quote');
   if (!box) return;
   const q = randomQuote();
-  box.querySelector('blockquote').textContent = `“${q.text}”`;
+  // The opening mark hangs outside the line, so the words line up (css .hang).
+  box.querySelector('blockquote').innerHTML = `<span class="hang">“</span>${esc(q.text)}”`;
   box.querySelector('figcaption').textContent = `— ${q.author}`;
   box.hidden = false;
 })();

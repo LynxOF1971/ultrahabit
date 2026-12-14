@@ -1,4 +1,4 @@
-// supabase-js 2.45.4, saved in the app so it also opens with no internet.
+// supabase-js 2.120.0 (from npm, dist/umd), saved in the app so it also opens with no internet.
 import './vendor/supabase.js';
 const { createClient } = self.supabase;
 
