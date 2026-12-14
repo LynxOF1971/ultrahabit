@@ -450,13 +450,18 @@ function renderNav(r) {
   const active = ['today', 'past', 'future'].includes(r) ? 'tasks' : ['points', 'settings'].includes(r) ? 'profile' : r === 'gym' || r === 'roadmap' || r === 'namaz' ? 'habits' : r;
   const link = (id, href, label, ic) =>
     `<a href="${href}" ${active === id ? 'aria-current="page"' : ''} aria-label="${label}">${ic}<span class="lbl">${label}</span></a>`;
-  morph($nav, `<div class="tabbar-inner" data-pill="nav">
+  const u = state.user;
+  // On a computer the bar is a sidebar: the logo on top and you at the bottom (CSS hides
+  // both on phones).
+  morph($nav, `<a class="nav-brand" href="#today" aria-label="UltraHabit"><img src="icons/icon-192.png" alt="" width="36" height="36"><b>UltraHabit</b></a>
+  <div class="tabbar-inner" data-pill="nav">
     ${link('tasks', '#today', 'Tasks', icon.list)}
     ${link('habits', '#habits', 'Habits', icon.habit)}
     ${link('notes', '#notes', 'Notes', icon.note)}
     ${link('rank', '#rank', 'Rank', icon.trophy)}
     ${link('profile', '#profile', 'Profile', icon.user)}
-  </div>`);
+  </div>
+  <a class="nav-me" href="#settings" aria-label="Settings">${avatar(u.username, u.avatar_url, 'sm')}<span><b>${esc(u.username)}</b><small>${mySummary().points} pts this week</small></span>${icon.bell}</a>`);
 }
 
 // Rename a task and write its description.
@@ -574,7 +579,38 @@ function renderToday() {
         : `<p class="empty">A fresh day. Add what you want to get done, or plan ahead in Future.</p>`
     }
     <p class="hint">${icon.clock} Anything unchecked moves to Past at midnight.</p>
+    ${deskSide(s, me, done, pct)}
   `;
+}
+
+// Desktop only (CSS shows it from 1200px wide): a panel beside Today with the day's
+// progress, the Pomodoro, today's habits and the next prayer.
+function deskSide(s, me, done, pct) {
+  const habits = state.habits
+    .map((h) => {
+      const v = habitValue(h.id, state.today);
+      const ok = v >= h.target;
+      const counted = h.target > 1 || h.unit;
+      const btn = counted
+        ? `<button class="h-act" data-act="habit-step" data-id="${esc(h.id)}" data-delta="1" aria-label="One more ${esc(h.name)}">${icon.plusSm}</button>`
+        : `<button class="h-act ${ok ? 'on' : ''}" data-act="habit-toggle" data-id="${esc(h.id)}" aria-pressed="${ok}" aria-label="${ok ? 'Undo' : 'Mark done'}: ${esc(h.name)}">${icon.check}</button>`;
+      return `<li class="ds-habit ${ok ? 'ok' : ''}"><span>${esc(h.name)}</span><small>${counted ? `${v}/${h.target}${h.unit ? ` ${esc(h.unit)}` : ''}` : ok ? 'Done' : ''}</small>${btn}</li>`;
+    })
+    .join('');
+  return `<aside class="desk-side" data-key="desk-side" aria-label="Today at a glance">
+    <section class="panel glass ds-progress">
+      <div class="panel-head"><h2>Today</h2><span class="ds-pts">${me.points} pts this week</span></div>
+      <p class="ds-big"><b>${done}</b>/${s.today.length}<small>${s.today.length ? `${pct}% done` : 'no tasks yet'}</small></p>
+      <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <p class="ds-note">${me.streak ? `${icon.flame} ${me.streak}-day streak` : 'Finish 3 tasks to start a streak.'}</p>
+    </section>
+    ${focusCard()}
+    <section class="panel glass ds-habits">
+      <div class="panel-head"><h2>Habits</h2><a href="#habits">All</a></div>
+      ${habits ? `<ul>${habits}</ul>` : `<p class="ds-note">No habits yet. <a href="#habits">Add one</a>.</p>`}
+    </section>
+    ${namazCard()}
+  </aside>`;
 }
 
 function renderPast() {

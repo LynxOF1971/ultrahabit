@@ -1834,8 +1834,11 @@ button.rm-label:active { background: rgba(255, 255, 255, 0.06); }
 .reels-guide .rg-steps i { font-style: normal; font-weight: 600; }
 
 /* ───────── Wider screens (the website on a tablet or computer) ─────────
-   Phones keep the one-column app. From 700px the column grows; from 1024px the tab bar
-   becomes a rail on the left and cards sit two to a row. */
+   Phones keep the one-column app. From 700px the column grows. From 1024px it's a desktop
+   app: a sidebar (logo, menu with names, you at the bottom), wide pages with cards two to
+   a row, and from 1200px a panel beside Today (progress, Pomodoro, habits, next prayer). */
+.tabbar .nav-brand, .tabbar .nav-me, .desk-side { display: none; }
+
 @media (min-width: 700px) {
   :root { --gutter: 28px; }
   .app { max-width: 720px; }
@@ -1845,37 +1848,86 @@ button.rm-label:active { background: rgba(255, 255, 255, 0.06); }
 }
 
 @media (min-width: 1024px) {
-  :root { --gutter: 22px; }
-  .app { max-width: 1180px; padding-left: 132px; padding-right: 28px; padding-bottom: 48px; }
+  :root { --gutter: 22px; --side: 248px; }
+  .app { max-width: none; margin: 0; padding: 24px 32px 48px calc(var(--side) + 48px); }
+  #view, #banner { max-width: 1180px; margin-left: auto; margin-right: auto; }
+  #banner { margin-bottom: 16px; }
 
-  /* tab bar → rail on the left, every label showing */
+  /* sidebar */
   .tabbar {
-    left: 24px; right: auto; top: 50%; bottom: auto; transform: translateY(-50%);
-    width: 88px; padding: 8px; border-radius: 44px;
+    left: 16px; right: auto; top: 16px; bottom: 16px; transform: none;
+    width: var(--side); padding: 18px 12px 12px; border-radius: 32px;
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 18px;
   }
-  .tabbar-inner { flex-direction: column; gap: 6px; }
-  .tabbar a { flex: none !important; flex-direction: column; gap: 4px; height: 72px; border-radius: 36px; font-size: 11px; }
+  .tabbar .nav-brand { display: flex; align-items: center; gap: 12px; padding: 4px 10px; text-decoration: none; color: var(--text); }
+  .tabbar .nav-brand img { width: 36px; height: 36px; border-radius: 11px; }
+  .tabbar .nav-brand b { font-family: var(--display); font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+  .tabbar-inner { flex-direction: column; gap: 4px; max-width: none; }
+  .tabbar a {
+    flex: none !important; flex-direction: row; justify-content: flex-start; gap: 14px;
+    height: 50px; padding: 0 16px; border-radius: 18px; font-size: 15px;
+  }
+  .tabbar a svg { width: 22px; height: 22px; }
   .tabbar a .lbl, .tabbar a[aria-current='page'] .lbl { max-width: none; opacity: 1; }
-  .tabbar-inner[data-pill] .pill { border-radius: 36px; }
-  .toast { bottom: 32px; }
+  .tabbar-inner[data-pill] .pill { border-radius: 18px; }
+  .tabbar .nav-me {
+    display: flex; align-items: center; gap: 12px; margin-top: auto; padding: 10px 12px; border-radius: 22px;
+    text-decoration: none; color: var(--text); background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .tabbar .nav-me > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .tabbar .nav-me b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabbar .nav-me small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tabbar .nav-me > svg { width: 18px; height: 18px; color: var(--muted); }
+  .tabbar .nav-me:hover { background: rgba(255, 255, 255, 0.09); }
+  .toast { left: calc(50% + var(--side) / 2); bottom: 32px; }
 
-  /* top bar: a floating rounded bar instead of hanging from the screen's edge */
-  .topbar, .banner:not([hidden]) ~ #view .topbar { margin: 0 var(--gutter) 18px; top: 14px; border-radius: 36px; padding-top: 16px; }
+  /* the top bar floats; the sidebar already has you, so its avatar and bell go */
+  .topbar, .banner:not([hidden]) ~ #view .topbar { margin: 0 var(--gutter) 18px; top: 16px; border-radius: 30px; padding-top: 16px; }
+  .topbar .round-btn { display: none; }
 
-  /* two columns: headers, lists and forms span both; cards take one each */
+  /* pages: cards two to a row; headers, lists and forms across */
   #view { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   #view > * { grid-column: 1 / -1; min-width: 0; }
-  #view > .tool,
-  #view > .panel.settings { grid-column: auto; }
-  /* a lone last card in a row doesn't stretch oddly: cards keep their own height */
-  #view > .tool, #view > .panel { align-self: stretch; }
+  #view > .tool, #view > .panel.settings { grid-column: auto; align-self: stretch; }
   .habit-chips { justify-content: flex-start; }
-  /* the consistency graph keeps a sensible height on a wide screen */
   .chart-box .chart { height: 320px; }
+
+  /* notes: cards side by side */
+  .note-grid { columns: 3; }
+
+  /* hover feedback a mouse expects */
+  .task:hover, .tool-link:hover, .settings-link:hover { filter: brightness(1.12); }
+}
+
+@media (min-width: 1200px) {
+  /* Today: the list on the left, the panel on the right */
+  #view:has(> .desk-side) { grid-template-columns: minmax(0, 1fr) 360px; }
+  #view:has(> .desk-side) > :not(.topbar):not(.desk-side) { grid-column: 1; }
+  #view > .desk-side {
+    display: flex; flex-direction: column; gap: 0; grid-column: 2; grid-row: 2 / span 40;
+    position: sticky; top: 112px; padding-bottom: 12px;
+  }
+  .desk-side > * { margin-left: 0 !important; margin-right: var(--gutter) !important; }
+  .desk-side > :first-child { margin-top: 0 !important; }
+  .ds-progress .panel-head, .ds-habits .panel-head { display: flex; align-items: center; justify-content: space-between; }
+  .ds-pts { font-size: 12px; color: var(--muted); }
+  .ds-big { margin: 10px 0 12px; font-family: var(--display); font-size: 22px; color: var(--muted); display: flex; align-items: baseline; gap: 2px; }
+  .ds-big b { font-size: 48px; line-height: 1; color: var(--text); font-weight: 800; letter-spacing: -0.03em; }
+  .ds-big small { margin-left: auto; font-size: 13px; font-family: var(--body, inherit); }
+  .ds-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .ds-note svg { width: 16px; height: 16px; color: var(--amber); }
+  .ds-habits a { font-size: 13px; color: var(--muted); }
+  .ds-habits ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ds-habit { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.04); }
+  .ds-habit span { flex: 1; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ds-habit small { font-size: 12px; color: var(--muted); }
+  .ds-habit.ok span { color: var(--muted); text-decoration: line-through; }
+  .ds-habit .h-act { width: 34px; height: 34px; }
+  .desk-side .pomo-body { flex-direction: column; }
 }
 
 @media (min-width: 1440px) {
-  .app { max-width: 1280px; }
+  #view, #banner { max-width: 1280px; }
   .topbar-title, .page-head h1 { font-size: 42px; }
 }
 
