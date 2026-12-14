@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.36.6",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.6/web.zip",
-    "checksum": "04055ae2b2b64e06d25aa8ae4fc8dc13ed60b42269f439f912da9fcbfd8d1d15",
+    "version": "1.36.7",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.7/web.zip",
+    "checksum": "8d1981ab9b4a0edda2beb5770d04d4936b0dccbf9b07626ec2072d4215421e6d",
     "minNative": 36,
-    "notes": "Settings → Password: change your password.",
-    "date": "2026-12-14T03:26:17.519Z"
+    "notes": "Security audit: page policy, updated sign-in library. UI polish: one-line buttons, focus rings, link previews.",
+    "date": "2026-12-14T03:35:14.447Z"
   },
   "apk": {
     "versionCode": 36,
