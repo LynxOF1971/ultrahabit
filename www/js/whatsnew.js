@@ -2,6 +2,9 @@
 // Add an entry for each release that brings something people should know about.
 // Each item: [emoji, title, one line].
 export const NEWS = {
+  '1.36.6': [
+    ['🔑', 'Change your password', 'Settings → Password. Type your current password, then the new one twice.'],
+  ],
   '1.36.3': [
     ['🕰️', 'Flip clock goes full screen', 'The status bar and navigation bar hide while the flip clock is open. Swipe from the edge to see them.'],
   ],

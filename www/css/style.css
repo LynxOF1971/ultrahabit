@@ -2000,3 +2000,11 @@ button.rm-label:active { background: rgba(255, 255, 255, 0.06); }
   .fc-head { padding-top: 10px; }
   .fc-ctrls { padding-bottom: 12px; }
 }
+
+/* Settings → Password */
+.pw-form { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.pw-form .field-label { margin-top: 6px; }
+.pw-form .btn { margin-top: 4px; }
+.pw-msg { margin: 4px 4px 0; min-height: 1.4em; font-size: 14px; line-height: 1.4; }
+.pw-msg.bad { color: #fca5a5; }
+.pw-msg.good { color: var(--green); }

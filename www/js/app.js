@@ -1885,6 +1885,32 @@ async function fillReels() {
        </div>`;
 }
 
+// Settings → Password: current password, then the new one twice.
+const PW_MIN = 6; // Supabase's own minimum
+const PW_MAX = 72; // longer passwords are cut off by the hash Supabase uses
+function passwordPanel() {
+  const u = state.user;
+  const m = state.pwMsg;
+  return `<section class="panel glass settings" id="password-panel">
+      <div class="panel-head"><h2>Password</h2><span>@${esc(u.username)}</span></div>
+      <form class="pw-form" data-form="change-password" autocomplete="on" novalidate>
+        <input type="text" name="username" value="${esc(u.username)}" autocomplete="username" hidden readonly>
+        <label class="field-label" for="pw-current">Current password</label>
+        <input id="pw-current" name="current" type="password" class="input" autocomplete="current-password" maxlength="${PW_MAX}" required>
+        <label class="field-label" for="pw-new">New password</label>
+        <input id="pw-new" name="next" type="password" class="input" autocomplete="new-password" minlength="${PW_MIN}" maxlength="${PW_MAX}" placeholder="At least ${PW_MIN} characters" required>
+        <label class="field-label" for="pw-new2">New password again</label>
+        <input id="pw-new2" name="next2" type="password" class="input" autocomplete="new-password" maxlength="${PW_MAX}" required>
+        <p class="pw-msg ${m?.bad ? 'bad' : m ? 'good' : ''}" role="status" aria-live="polite">${m ? esc(m.text) : ''}</p>
+        <button class="btn primary block" ${state.pwBusy ? 'disabled' : ''}>${state.pwBusy ? 'Changing…' : 'Change password'}</button>
+      </form>
+      <p class="settings-note">Your other devices stay signed in. Forgot your password? Sign-in only uses your username, so there's no email to reset it with: it can be reset in Supabase → Authentication → Users.</p>
+    </section>`;
+}
+
+// After 5 wrong current passwords, wait a minute before trying again.
+const pwTries = { wrong: 0, until: 0 };
+
 function renderSettings() {
   const st = getSettings();
   const onPhone = notificationsAvailable();
@@ -1934,6 +1960,8 @@ function renderSettings() {
         ).join('')}
       </div>
     </section>
+
+    ${passwordPanel()}
 
     <section class="panel glass settings">
       <div class="panel-head"><h2>Notifications</h2></div>
@@ -2963,6 +2991,41 @@ const forms = {
     setTimeout(() => document.getElementById('rmstep')?.focus(), 50);
   },
 
+  async 'change-password'(form) {
+    if (state.pwBusy) return;
+    const current = form.current.value;
+    const next = form.next.value;
+    const say = (text, bad = true) => {
+      state.pwMsg = { text, bad };
+      render();
+    };
+    const wait = Math.ceil((pwTries.until - Date.now()) / 1000);
+    if (wait > 0) return say(`Too many tries. Wait ${wait} seconds.`);
+    if (!current) return say('Enter your current password.');
+    if (next.length < PW_MIN) return say(`New password must be at least ${PW_MIN} characters.`);
+    if (next.length > PW_MAX) return say(`New password can be at most ${PW_MAX} characters.`);
+    if (next !== form.next2.value) return say("The two new passwords don't match.");
+    if (next === current) return say('Pick a password different from your current one.');
+    state.pwBusy = true;
+    state.pwMsg = null;
+    render();
+    try {
+      await state.store.changePassword(current, next);
+      pwTries.wrong = 0;
+      state.pwBusy = false;
+      document.querySelector('[data-form="change-password"]')?.reset();
+      say('Password changed. Use the new one next time you sign in.', false);
+      toast('Password changed.');
+    } catch (err) {
+      state.pwBusy = false;
+      if (/current password is wrong/i.test(err.message) && ++pwTries.wrong >= 5) {
+        pwTries.wrong = 0;
+        pwTries.until = Date.now() + 60 * 1000;
+      }
+      say(err.message);
+    }
+  },
+
   'pomo-start'(form) {
     const subject = form.subject.value.trim() || 'Study';
     const other = timer.current();
@@ -3063,6 +3126,7 @@ document.addEventListener('submit', (e) => {
 
 window.addEventListener('hashchange', async () => {
   const r = route();
+  if (r !== 'settings') state.pwMsg = null;
   render();
   window.scrollTo(0, 0);
   if (state.user && (r === 'rank' || r === 'profile')) {

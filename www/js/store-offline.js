@@ -185,6 +185,11 @@ export function createOfflineStore(remote) {
       return user;
     },
 
+    async changePassword(current, next) {
+      needOnline('change your password');
+      await remote.changePassword(current, next).catch(wrapOffline('change your password'));
+    },
+
     async signOut() {
       await flush();
       try {

@@ -62,6 +62,23 @@ export function createSupabaseStore(cfg) {
       await sb.auth.signOut();
     },
 
+    // Settings → Password. The current password is checked first (signing in again with it),
+    // so someone holding an unlocked phone can't change it. Supabase keeps only a hash.
+    async changePassword(current, next) {
+      const { data: auth } = await sb.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in.');
+      const check = await sb.auth.signInWithPassword({ email: auth.user.email, password: current });
+      if (check.error) {
+        if (/invalid login/i.test(check.error.message)) throw new Error('Your current password is wrong.');
+        throw new Error(check.error.message);
+      }
+      const { error } = await sb.auth.updateUser({ password: next });
+      if (error) {
+        if (/different from the old/i.test(error.message)) throw new Error('Pick a password different from your current one.');
+        throw new Error(error.message);
+      }
+    },
+
     // dataUrl: a small JPEG made by the app. Uploads it to the "avatars" bucket
     // under the user's own folder and saves the public link on their profile.
     async setAvatar(dataUrl) {

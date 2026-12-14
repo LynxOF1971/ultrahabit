@@ -85,6 +85,15 @@ export function createLocalStore() {
       return publicUser(user);
     },
 
+    // Demo mode: same rule as online, the current password first. Only a hash is kept.
+    async changePassword(current, next) {
+      const db = load();
+      const user = me(db);
+      if (user.pass !== (await hash(user.username + ':' + current))) throw new Error('Your current password is wrong.');
+      user.pass = await hash(user.username + ':' + next);
+      save(db);
+    },
+
     async signOut() {
       const db = load();
       db.session = null;
