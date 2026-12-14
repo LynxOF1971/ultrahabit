@@ -1833,6 +1833,52 @@ button.rm-label:active { background: rgba(255, 255, 255, 0.06); }
 .reels-guide { text-align: left; max-height: calc(100dvh - 32px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; font-size: 14px; }
 .reels-guide .rg-steps i { font-style: normal; font-weight: 600; }
 
+/* ───────── Wider screens (the website on a tablet or computer) ─────────
+   Phones keep the one-column app. From 700px the column grows; from 1024px the tab bar
+   becomes a rail on the left and cards sit two to a row. */
+@media (min-width: 700px) {
+  :root { --gutter: 28px; }
+  .app { max-width: 720px; }
+  .tabbar { width: min(calc(100% - 48px), 460px); }
+  .toast { bottom: calc(env(safe-area-inset-bottom) + 104px); }
+  .sheet-backdrop { align-items: center; }
+}
+
+@media (min-width: 1024px) {
+  :root { --gutter: 22px; }
+  .app { max-width: 1180px; padding-left: 132px; padding-right: 28px; padding-bottom: 48px; }
+
+  /* tab bar → rail on the left, every label showing */
+  .tabbar {
+    left: 24px; right: auto; top: 50%; bottom: auto; transform: translateY(-50%);
+    width: 88px; padding: 8px; border-radius: 44px;
+  }
+  .tabbar-inner { flex-direction: column; gap: 6px; }
+  .tabbar a { flex: none !important; flex-direction: column; gap: 4px; height: 72px; border-radius: 36px; font-size: 11px; }
+  .tabbar a .lbl, .tabbar a[aria-current='page'] .lbl { max-width: none; opacity: 1; }
+  .tabbar-inner[data-pill] .pill { border-radius: 36px; }
+  .toast { bottom: 32px; }
+
+  /* top bar: a floating rounded bar instead of hanging from the screen's edge */
+  .topbar, .banner:not([hidden]) ~ #view .topbar { margin: 0 var(--gutter) 18px; top: 14px; border-radius: 36px; padding-top: 16px; }
+
+  /* two columns: headers, lists and forms span both; cards take one each */
+  #view { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  #view > * { grid-column: 1 / -1; min-width: 0; }
+  #view > .tool,
+  #view > .panel.settings { grid-column: auto; }
+  /* a lone last card in a row doesn't stretch oddly: cards keep their own height */
+  #view > .tool, #view > .panel { align-self: stretch; }
+  .habit-chips { justify-content: flex-start; }
+  /* the consistency graph keeps a sensible height on a wide screen */
+  .chart-box .chart { height: 320px; }
+}
+
+@media (min-width: 1440px) {
+  .app { max-width: 1280px; }
+  .topbar-title, .page-head h1 { font-size: 42px; }
+}
+
 /* ───────── Flip clock (js/flipclock.js) ─────────
    Power saving: an OLED pixel that's black is off, so everything is pure black and the
    digits are dim grey. Tapping lights it up (controls, brighter digits) for a few seconds. */
