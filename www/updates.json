@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.36.5",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.5/web.zip",
-    "checksum": "a45c91356e46c82d8f7d2098a4bc72e30e169b4d921496e465191574962ad9bf",
+    "version": "1.36.6",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.6/web.zip",
+    "checksum": "04055ae2b2b64e06d25aa8ae4fc8dc13ed60b42269f439f912da9fcbfd8d1d15",
     "minNative": 36,
-    "notes": "Website desktop mode: sidebar, wide pages and a Today panel with progress, Pomodoro, habits and the next prayer.",
-    "date": "2026-12-14T03:20:45.731Z"
+    "notes": "Settings → Password: change your password.",
+    "date": "2026-12-14T03:26:17.519Z"
   },
   "apk": {
     "versionCode": 36,
