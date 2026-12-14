@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.36.3",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.3/web.zip",
-    "checksum": "ec6ca87bbf56351ecd142af546224569984a6880a4d21dbb057db0d2e9c11b0b",
+    "version": "1.36.4",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.4/web.zip",
+    "checksum": "6f36bbf02bdb41ca6be044eb0fe6faa281cc3e1435a22b9540165f9f41b685d5",
     "minNative": 36,
-    "notes": "Flip clock is now full screen: the status bar and navigation bar hide.",
-    "date": "2026-12-13T15:57:58.433Z"
+    "notes": "Website: wider layout on tablets and computers, with a side menu and cards two to a row.",
+    "date": "2026-12-14T03:13:42.330Z"
   },
   "apk": {
     "versionCode": 36,
