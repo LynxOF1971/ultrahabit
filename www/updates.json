@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.36.4",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.4/web.zip",
-    "checksum": "6f36bbf02bdb41ca6be044eb0fe6faa281cc3e1435a22b9540165f9f41b685d5",
+    "version": "1.36.5",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.5/web.zip",
+    "checksum": "a45c91356e46c82d8f7d2098a4bc72e30e169b4d921496e465191574962ad9bf",
     "minNative": 36,
-    "notes": "Website: wider layout on tablets and computers, with a side menu and cards two to a row.",
-    "date": "2026-12-14T03:13:42.330Z"
+    "notes": "Website desktop mode: sidebar, wide pages and a Today panel with progress, Pomodoro, habits and the next prayer.",
+    "date": "2026-12-14T03:20:45.731Z"
   },
   "apk": {
     "versionCode": 36,
