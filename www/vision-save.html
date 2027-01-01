@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Your vision board · UltraHabit</title>
+  <link rel="icon" href="icons/favicon-64.png">
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #050807; color: #f2f5f3; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 28px 22px calc(28px + env(safe-area-inset-bottom)); box-sizing: border-box; text-align: center; }
+    img { width: min(62vw, 300px); border-radius: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); opacity: 0; transform: translateY(8px) scale(.98); transition: opacity .5s ease, transform .5s ease; }
+    img.in { opacity: 1; transform: none; }
+    h1 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+    p { margin: 0; color: rgba(242,245,243,.68); max-width: 320px; }
+    a.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 240px; padding: 15px 22px; border-radius: 16px; background: #2fd47a; color: #04130b; font-weight: 700; text-decoration: none; transition: transform .15s ease; }
+    a.btn:active { transform: scale(.97); }
+    a.btn[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <img id="pic" alt="Your vision board">
+    <h1 id="head">Drawing your board…</h1>
+    <p id="note">One moment.</p>
+    <a class="btn" id="dl" hidden download="ultrahabit-vision-board.png">Download to gallery</a>
+  </main>
+  <script type="module" src="js/vision/save.js"></script>
+</body>
+</html>

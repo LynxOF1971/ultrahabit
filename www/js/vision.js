@@ -16,6 +16,7 @@ import { renderBoard, hitTest, fontsReady, THEMES, STYLE_NAMES, SAFE_TOP } from 
 import { LIBRARY, TEMPLATES, TREND, COLORS, quoteFor, dayNumber } from './vision/data.js';
 import * as roadmap from './roadmap.js';
 import { morph } from './morph.js';
+import { config } from './config.js';
 
 const KEY = 'ultrahabit-vision';
 const SIZES = ['auto', '1080x2400', '1080x2340', '1080x1920', '1170x2532', '1440x3200', 'screen', '2560x1664', '2880x1864', '3024x1964', '3456x2234', '2560x1600', '4480x2520', '1920x1080', '1920x1200', '1366x768', '2560x1440', '2880x1800', '3840x2160'];
@@ -643,12 +644,12 @@ function savePanel() {
     <section class="panel glass settings">
       <div class="panel-head"><h2>Save the wallpaper</h2></div>
       <div class="uv-btns">
-        <button type="button" class="btn primary block" data-uv="download">${icon.down}${V ? 'Save to Pictures' : shot ? 'Show full screen' : 'Download wallpaper'}</button>
+        <button type="button" class="btn primary block" data-uv="download">${icon.down}${V ? 'Save to Pictures' : shot ? 'Download to gallery' : 'Download wallpaper'}</button>
         ${shot ? '' : `<button type="button" class="btn secondary block" data-uv="share">${icon.share}Share image</button>`}
       </div>
       ${
         shot
-          ? `<p class="settings-note">The board fills the screen. Take a screenshot (Power + Volume down), then in Gallery tap ⋮ → “Set as wallpaper”.</p>`
+          ? `<p class="settings-note">Opens your board in Chrome and downloads it to your Gallery. Then open it there → ⋮ → “Set as wallpaper”.</p>`
           : V
           ? `<p class="settings-note">Or turn on “Update my wallpaper by itself” under Style, and the app sets it for you.</p>`
           : `<p class="settings-note">On Android: open the picture in Gallery, tap ⋮, then “Set as wallpaper”. On a computer, pick a Mac or Windows size under Style first.</p>`
@@ -1066,7 +1067,7 @@ async function download() {
   if (!url) return toast('Could not draw the wallpaper. Please try again.', true);
   const V = native();
   if (V) return V.saveImage({ data: url.split(',')[1] }).then(() => toast('Saved to Pictures/UltraHabit.'), () => toast('Could not save the picture.', true));
-  if (inApp()) return shotMode();
+  if (inApp()) return openInBrowser();
   Object.assign(document.createElement('a'), { href: url, download: 'ultrahabit-vision-board.png' }).click();
   const [w, h] = exportSize();
   toast(w > h ? 'Downloaded. Right-click it to set it as your desktop picture.' : 'Downloaded. Set it as your wallpaper from your gallery.');
@@ -1076,6 +1077,7 @@ async function shareImg() {
   if (!url) return toast('Could not draw the wallpaper. Please try again.', true);
   const V = native();
   if (V) return V.shareImage({ data: url.split(',')[1] }).catch(() => toast('Could not share.', true));
+  if (inApp()) return openInBrowser();
   const file = new File([await (await fetch(url)).blob()], 'ultrahabit-vision-board.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
@@ -1120,19 +1122,33 @@ async function copyText(t) {
     return ok;
   }
 }
-// shortcut: the current APK can't save files, so the app shows the board full screen to screenshot; the Vision plugin replaces this.
-async function shotMode() {
+// shortcut: the current APK can't save files, so Chrome draws and downloads the board (vision-save.html); the Vision plugin replaces this.
+async function openInBrowser() {
   const d = Math.min(3, devicePixelRatio || 1), w = Math.round(Math.min(screen.width, screen.height) * d), h = Math.round(Math.max(screen.width, screen.height) * d);
-  const keep = nativeSize;
-  nativeSize = [w, h];
-  const url = await renderFull().finally(() => (nativeSize = keep));
-  if (!url) return toast('Could not draw the wallpaper. Please try again.', true);
-  const el = Object.assign(document.createElement('div'), { className: 'uv-shot', innerHTML: `<img src="${url}" alt="Your vision board"><p>Screenshot when this note fades<br><small>Then Gallery → ⋮ → Set as wallpaper · tap to close</small></p>` });
-  el.addEventListener('click', () => {
-    el.classList.add('closing');
-    setTimeout(() => el.remove(), 280);
-  });
-  document.body.append(el);
+  const pack = async (o) => {
+    const bytes = new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  syncRoadmaps();
+  await ensureImages();
+  // Your own photos go along, shrunk, so the link stays small enough for Android to pass to Chrome.
+  const p = {};
+  for (const k of new Set(st.goals.flatMap((g) => g.imgs).filter((k) => k?.startsWith('up:')))) {
+    const i = images.get(k);
+    if (!i) continue;
+    const z = Math.min(1, 420 / Math.max(i.naturalWidth, i.naturalHeight)), c = Object.assign(document.createElement('canvas'), { width: Math.round(i.naturalWidth * z), height: Math.round(i.naturalHeight * z) });
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    p[k] = { d: i.isPhoto ? c.toDataURL('image/jpeg', 0.8) : c.toDataURL('image/png'), photo: i.isPhoto };
+  }
+  const o = { b: st, w, h, day: dayNumber(), p };
+  let data = await pack(o);
+  if (data.length > 400000) {
+    data = await pack({ ...o, p: {} });
+    toast('Your photos are too big to send along, so they are left out of this picture.', true);
+  }
+  location.href = new URL('vision-save.html', config.UPDATES_URL).href + '#' + data;
 }
 async function restoreText(text) {
   try {

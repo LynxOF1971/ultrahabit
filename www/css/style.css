@@ -2119,11 +2119,3 @@ html, body { overflow-x: clip; }
 .uv-sbtn img { width: 100%; height: 100%; object-fit: contain; }
 .uv-edit > .chip-btn { margin-top: 10px; }
 .uv-confetti { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
-.uv-shot { position: fixed; inset: 0; z-index: 9999; background: #000; animation: uv-fade .28s ease both; }
-.uv-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.uv-shot p { position: absolute; left: 50%; top: 50%; translate: -50% -50%; margin: 0; padding: 14px 20px; border-radius: 18px; background: rgba(0,0,0,.6); backdrop-filter: blur(12px); color: #fff; text-align: center; font-weight: 600; animation: uv-hint 3.2s ease forwards; pointer-events: none; }
-.uv-shot small { font-weight: 400; opacity: .8; }
-.uv-shot.closing { animation: uv-fade-out .28s ease both; }
-@keyframes uv-fade { from { opacity: 0; } }
-@keyframes uv-fade-out { to { opacity: 0; } }
-@keyframes uv-hint { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }

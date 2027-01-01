@@ -2,8 +2,8 @@
 // Add an entry for each release that brings something people should know about.
 // Each item: [emoji, title, one line].
 export const NEWS = {
-  '1.36.9': [
-    ['📸', 'Save your vision board', 'Vision board → Save → Show full screen, then take a screenshot and set it as your wallpaper. Backups copy to the clipboard.'],
+  '1.36.10': [
+    ['📸', 'Save your vision board', 'Vision board → Save → Download to gallery. Backups copy to the clipboard.'],
   ],
   '1.36.8': [
     ['🖼️', 'Vision board', 'Habits → Vision board: your dreams as a wallpaper that shows the step you are on. Put your roadmaps on it too: ticks stay in step.'],
