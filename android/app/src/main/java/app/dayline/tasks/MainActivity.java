@@ -25,6 +25,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FocusTimerPlugin.class);
         // Settings → Reels counter.
         registerPlugin(ReelsPlugin.class);
+        // Habits → Vision board: sets the wallpaper.
+        registerPlugin(VisionPlugin.class);
         super.onCreate(savedInstanceState);
         FocusTimer.opened(this, getIntent());
         PriorityTask.opened(this, getIntent());

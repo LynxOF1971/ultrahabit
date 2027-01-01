@@ -26,6 +26,7 @@ import { NEWS } from './whatsnew.js';
 import { WEB_VERSION } from './version.js';
 import * as reels from './reels.js';
 import * as flip from './flipclock.js';
+import * as vision from './vision.js';
 
 let $view = document.getElementById('view'); // screens draw into a draft copy, see render()
 const $nav = document.getElementById('nav');
@@ -79,6 +80,7 @@ const icon = {
   pause: svg('<path d="M9 6v12M15 6v12"/>', 'width="20" height="20" stroke-width="2.6"'),
   play: svg('<path d="M8 5.5v13l10.5-6.5z"/>', 'width="20" height="20" stroke-width="2.2"'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 'width="18" height="18" stroke-width="2.4"'),
+  vision: svg('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="8" r="1.6"/>', 'width="20" height="20"'),
   road: svg('<path d="M4 21c4-4 0-8 4-11s8-2 8-7M14 21c2-3 6-4 6-8"/><circle cx="16" cy="3" r="1"/>', 'width="20" height="20"'),
   mosque: svg('<path d="M12 3c2.5 2 5 3.6 5 6.5V11H7V9.5C7 6.6 9.5 5 12 3zM5 11h14v10H5zM10 21v-4a2 2 0 0 1 4 0v4M3 21h18M12 3V1.5"/>', 'width="19" height="19"'),
   eye: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 'width="20" height="20"'),
@@ -221,7 +223,7 @@ function getAppHint() {
 
 function route() {
   const r = location.hash.replace('#', '');
-  return ['today', 'past', 'future', 'habits', 'gym', 'roadmap', 'namaz', 'notes', 'profile', 'rank', 'points', 'settings'].includes(r) ? r : 'today';
+  return ['today', 'past', 'future', 'habits', 'gym', 'roadmap', 'vision', 'namaz', 'notes', 'profile', 'rank', 'points', 'settings'].includes(r) ? r : 'today';
 }
 
 // ───────────────────────── derived data ─────────────────────────
@@ -447,7 +449,7 @@ function tabs(active, s) {
 }
 
 function renderNav(r) {
-  const active = ['today', 'past', 'future'].includes(r) ? 'tasks' : ['points', 'settings'].includes(r) ? 'profile' : r === 'gym' || r === 'roadmap' || r === 'namaz' ? 'habits' : r;
+  const active = ['today', 'past', 'future'].includes(r) ? 'tasks' : ['points', 'settings'].includes(r) ? 'profile' : r === 'gym' || r === 'roadmap' || r === 'vision' || r === 'namaz' ? 'habits' : r;
   const link = (id, href, label, ic) =>
     `<a href="${href}" ${active === id ? 'aria-current="page"' : ''} aria-label="${label}">${ic}<span class="lbl">${label}</span></a>`;
   const u = state.user;
@@ -898,6 +900,7 @@ function renderHabits() {
     ${focusCard()}
     ${gymCard()}
     ${roadmapCard()}
+    ${visionCard()}
     <p class="footnote">${icon.lock}<span>Habits are just for you. Nobody else sees them, and they don't change your points or rank.</span></p>
   `;
 }
@@ -1346,6 +1349,29 @@ function roadmapCard() {
       <span class="tool-go">${all.length ? 'Open' : 'Start'}</span>
     </div>
   </a>`;
+}
+
+// Vision board card on the Habits screen (js/vision.js).
+function visionCard() {
+  const v = vision.summary();
+  return `<a class="tool glass tool-link" href="#vision" style="--hc:var(--green)">
+    <div class="tool-head">
+      <span class="h-icon solid">${icon.vision}</span>
+      <span class="h-text"><b>Vision board</b><small>${v ? `${v.count} ${v.count === 1 ? 'dream' : 'dreams'} · ${esc(v.next)}` : 'Your dreams as a wallpaper that shows the next step.'}</small></span>
+      <span class="tool-go">${v ? 'Open' : 'Start'}</span>
+    </div>
+  </a>`;
+}
+
+// #vision: the editor draws itself into #uv-root after each render (vision.mount in render()).
+function renderVision() {
+  $view.innerHTML = `
+    <header class="page-head">
+      <a class="back" href="#habits">${icon.back}Habits</a>
+      <h1>Vision board</h1>
+      <p class="lede">Your dreams on your wallpaper. Each sticker shows the step you're on, and moves on when you tick it.</p>
+    </header>
+    <div id="uv-root"></div>`;
 }
 
 // ── Roadmaps ──
@@ -2333,6 +2359,12 @@ function render() {
   }
   motion.update(page, draft, state.user ? route() : location.hash === '#signup' ? 'signup' : 'signin');
   island.draw();
+  try {
+    vision.sync(); // roadmap ticks reach the vision board and the wallpaper
+    if (state.user && route() === 'vision') vision.mount(document.getElementById('uv-root'), { toast });
+  } catch {
+    /* the vision board must never break the app */
+  }
 }
 
 function drawScreen() {
@@ -2356,6 +2388,7 @@ function drawScreen() {
     habits: renderHabits,
     gym: renderGym,
     roadmap: renderRoadmap,
+    vision: renderVision,
     namaz: renderNamaz,
     notes: renderNotes,
     profile: renderProfile,

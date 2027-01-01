@@ -2,6 +2,9 @@
 // Add an entry for each release that brings something people should know about.
 // Each item: [emoji, title, one line].
 export const NEWS = {
+  '1.36.8': [
+    ['🖼️', 'Vision board', 'Habits → Vision board: your dreams as a wallpaper that shows the step you are on. Put your roadmaps on it too: ticks stay in step.'],
+  ],
   '1.36.7': [
     ['🛡️', 'Safer', 'A stricter page policy, an updated sign-in library, and sharper links when you share UltraHabit.'],
     ['✨', 'Tidier', 'Buttons stay on one line, a clear ring shows where you are typing, and nothing slides sideways on small phones.'],
