@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.36.8",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.8/web.zip",
-    "checksum": "ee81a6173859f59856de4ae7aad9417e5dc56eea41d6783c6d2cdd81b2baa969",
+    "version": "1.36.9",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.9/web.zip",
+    "checksum": "e02fa0ab5d5ad75f007588000c389d42198a631a5bccd12250add740e7342117",
     "minNative": 36,
-    "notes": "Vision board: your dreams as a wallpaper, linked to your roadmaps.",
-    "date": "2027-01-01T15:01:17.397Z"
+    "notes": "Vision board: save it full screen with a screenshot; backups copy to the clipboard.",
+    "date": "2027-01-01T15:10:34.008Z"
   },
   "apk": {
     "versionCode": 36,
