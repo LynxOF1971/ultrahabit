@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.36.7",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.7/web.zip",
-    "checksum": "8d1981ab9b4a0edda2beb5770d04d4936b0dccbf9b07626ec2072d4215421e6d",
+    "version": "1.36.8",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.8/web.zip",
+    "checksum": "ee81a6173859f59856de4ae7aad9417e5dc56eea41d6783c6d2cdd81b2baa969",
     "minNative": 36,
-    "notes": "Security audit: page policy, updated sign-in library. UI polish: one-line buttons, focus rings, link previews.",
-    "date": "2026-12-14T03:35:14.447Z"
+    "notes": "Vision board: your dreams as a wallpaper, linked to your roadmaps.",
+    "date": "2027-01-01T15:01:17.397Z"
   },
   "apk": {
     "versionCode": 36,
