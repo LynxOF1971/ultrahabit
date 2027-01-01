@@ -638,16 +638,18 @@ function stylePanel() {
 }
 
 function savePanel() {
-  const V = native();
+  const V = native(), shot = !V && inApp();
   return `
     <section class="panel glass settings">
       <div class="panel-head"><h2>Save the wallpaper</h2></div>
       <div class="uv-btns">
-        <button type="button" class="btn primary block" data-uv="download">${icon.down}${V ? 'Save to Pictures' : 'Download wallpaper'}</button>
-        <button type="button" class="btn secondary block" data-uv="share">${icon.share}Share image</button>
+        <button type="button" class="btn primary block" data-uv="download">${icon.down}${V ? 'Save to Pictures' : shot ? 'Show full screen' : 'Download wallpaper'}</button>
+        ${shot ? '' : `<button type="button" class="btn secondary block" data-uv="share">${icon.share}Share image</button>`}
       </div>
       ${
-        V
+        shot
+          ? `<p class="settings-note">The board fills the screen. Take a screenshot (Power + Volume down), then in Gallery tap ⋮ → “Set as wallpaper”.</p>`
+          : V
           ? `<p class="settings-note">Or turn on “Update my wallpaper by itself” under Style, and the app sets it for you.</p>`
           : `<p class="settings-note">On Android: open the picture in Gallery, tap ⋮, then “Set as wallpaper”. On a computer, pick a Mac or Windows size under Style first.</p>`
       }
@@ -656,8 +658,9 @@ function savePanel() {
       <div class="panel-head"><h2>Backup</h2></div>
       <p class="settings-note">The board and your photos are saved only on this device. Keep a backup before you clear the app or change phones.</p>
       <div class="uv-btns">
-        <button type="button" class="btn secondary block" data-uv="backup">Download backup</button>
-        <label class="btn secondary block" tabindex="0">Restore backup<input type="file" accept="application/json,.json" data-uv-restore hidden></label>
+        <button type="button" class="btn secondary block" data-uv="backup">${shot ? 'Copy backup' : 'Download backup'}</button>
+        ${shot ? `<button type="button" class="btn secondary block" data-uv="paste-restore">Paste a backup</button>` : ''}
+        <label class="btn secondary block" tabindex="0">Restore from file<input type="file" accept="application/json,.json" data-uv-restore hidden></label>
       </div>
     </section>
     <section class="panel glass settings">
@@ -725,6 +728,7 @@ const ACTIONS = {
   download: () => download(),
   share: () => shareImg(),
   backup: () => backup(),
+  'paste-restore': () => pasteRestore(),
   reset: async () => {
     if (!confirm('Start a fresh, empty board? Your dreams and photos will be removed from the board.')) return;
     const keep = { live: st.live, target: st.target, theme: st.theme, size: st.size, lockPreview: st.lockPreview };
@@ -1062,7 +1066,7 @@ async function download() {
   if (!url) return toast('Could not draw the wallpaper. Please try again.', true);
   const V = native();
   if (V) return V.saveImage({ data: url.split(',')[1] }).then(() => toast('Saved to Pictures/UltraHabit.'), () => toast('Could not save the picture.', true));
-  if (inApp()) return toast('Saving comes with the next app update. For now, open UltraHabit on the website to download it.', true);
+  if (inApp()) return shotMode();
   Object.assign(document.createElement('a'), { href: url, download: 'ultrahabit-vision-board.png' }).click();
   const [w, h] = exportSize();
   toast(w > h ? 'Downloaded. Right-click it to set it as your desktop picture.' : 'Downloaded. Set it as your wallpaper from your gallery.');
@@ -1089,7 +1093,7 @@ async function backup() {
   const name = `vision-board-backup-${new Date().toISOString().slice(0, 10)}.json`;
   const V = native();
   if (V) return V.saveText({ text, name }).then(() => toast('Backup saved to Downloads/UltraHabit.'), () => toast('Could not save the backup.', true));
-  if (inApp()) return toast('Backups come with the next app update.', true);
+  if (inApp()) return copyText(text).then((ok) => toast(ok ? 'Backup copied. Paste it into a note or chat to keep it safe.' : 'Could not copy the backup.', !ok));
   Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name }).click();
   toast('Backup saved.');
 }
@@ -1097,9 +1101,42 @@ async function backup() {
 async function restore(input) {
   const f = input.files[0];
   input.value = '';
-  if (!f) return;
+  if (f) restoreText(await f.text());
+}
+function pasteRestore() {
+  const t = prompt('Paste your vision board backup here:');
+  if (t?.trim()) restoreText(t.trim());
+}
+async function copyText(t) {
   try {
-    const o = JSON.parse(await f.text());
+    await navigator.clipboard.writeText(t);
+    return true;
+  } catch {
+    const a = Object.assign(document.createElement('textarea'), { value: t });
+    document.body.append(a);
+    a.select();
+    const ok = document.execCommand('copy');
+    a.remove();
+    return ok;
+  }
+}
+// shortcut: the current APK can't save files, so the app shows the board full screen to screenshot; the Vision plugin replaces this.
+async function shotMode() {
+  const d = Math.min(3, devicePixelRatio || 1), w = Math.round(Math.min(screen.width, screen.height) * d), h = Math.round(Math.max(screen.width, screen.height) * d);
+  const keep = nativeSize;
+  nativeSize = [w, h];
+  const url = await renderFull().finally(() => (nativeSize = keep));
+  if (!url) return toast('Could not draw the wallpaper. Please try again.', true);
+  const el = Object.assign(document.createElement('div'), { className: 'uv-shot', innerHTML: `<img src="${url}" alt="Your vision board"><p>Screenshot when this note fades<br><small>Then Gallery → ⋮ → Set as wallpaper · tap to close</small></p>` });
+  el.addEventListener('click', () => {
+    el.classList.add('closing');
+    setTimeout(() => el.remove(), 280);
+  });
+  document.body.append(el);
+}
+async function restoreText(text) {
+  try {
+    const o = JSON.parse(text);
     if (o.app !== 'ultravision') throw 0;
     const board = clean(o.board);
     if (!confirm('Restore this backup? It replaces your current board.')) return;
