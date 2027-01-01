@@ -1,11 +1,11 @@
 {
   "web": {
-    "version": "1.36.9",
-    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.9/web.zip",
-    "checksum": "e02fa0ab5d5ad75f007588000c389d42198a631a5bccd12250add740e7342117",
+    "version": "1.36.10",
+    "url": "https://github.com/LynxOF1971/ultrahabit/releases/download/web-1.36.10/web.zip",
+    "checksum": "f742853816417f8304879eb059b89b3d6ba9ba3ad63e72cc4ef8331cb8afa619",
     "minNative": 36,
-    "notes": "Vision board: save it full screen with a screenshot; backups copy to the clipboard.",
-    "date": "2027-01-01T15:10:34.008Z"
+    "notes": "Vision board: Download to gallery.",
+    "date": "2027-01-01T15:15:27.405Z"
   },
   "apk": {
     "versionCode": 36,
